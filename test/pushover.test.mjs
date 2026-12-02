@@ -1446,3 +1446,23 @@ test('doctor: no sounds request without pushover_sounds, with "ntfy", or when Pu
     assert.ok(problems(refused).some((text) => text.startsWith('FAIL Pushover refused')), refused.stdout);
   });
 });
+
+test('sounds: the drive start is a kind of its own: the emoji of its tag, its sound, a normal priority, Pushover only', async () => {
+  checkConfig({ ...ntfyCfg, pushover_sounds: { drive_start: 'magic' } });
+  const text = 'The drive has started (14:05)';
+  const only = await withFetch(reply(ACCEPTED), () => notify({ ...pushCfg, pushover_sounds: { drive_start: 'magic' } }, 'MINI started to move', text, 'default', 'blue_car', 'drive_start'));
+  assert.equal(only.result, true);
+  assert.equal(only.requests.length, 1);
+  const sent = form(only.requests[0]);
+  assert.equal(sent.title, '🚙 MINI started to move');
+  assert.equal(sent.message, text);
+  assert.equal(sent.priority, '0');
+  assert.equal(sent.sound, 'magic');
+  // With "both" the two services get it. Only the Pushover request has the sound.
+  const both = await withFetch((url) => new Response(String(url).includes('pushover') ? ACCEPTED : NTFY_ANSWER), () =>
+    notify({ ...pushCfg, notify_service: 'both', pushover_sounds: { drive_start: 'magic' } }, 'MINI started to move', text, 'default', 'blue_car', 'drive_start'),
+  );
+  assert.equal(both.result, true);
+  assert.equal(both.requests.length, 2);
+  assert.ok(!both.requests.find((request) => request.url.includes('ntfy.invalid')).body.includes('magic'));
+});

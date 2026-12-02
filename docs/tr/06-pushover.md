@@ -152,7 +152,7 @@ Varsayılan olarak Pushover uygulaması her bildirimde kendi varsayılan sesini 
   "pushover_sounds": {"open": "echo", "still_open": "echo"},
 ```
 
-- Türler: `open` (parça açık), `still_open` (parça hala açık), `closed` (her şey kapandı), `locked` (kilitlendi, her şey kapalı), `silence` ve `test`. Listede olmayan tür, Pushover uygulamasının varsayılan sesini kullanır.
+- Türler: `open` (parça açık), `still_open` (parça hala açık), `closed` (her şey kapandı), `locked` (kilitlendi, her şey kapalı), `silence`, `test` ve `drive_start` (araç hareket etmeye başladı). Listede olmayan tür, Pushover uygulamasının varsayılan sesini kullanır.
 - Değer, bir Pushover sesinin adıdır. Örnek: `echo`, `siren` veya `magic`. pushover.net'e göre adlar: `pushover`, `bike`, `bugle`, `cashregister`, `classical`, `cosmic`, `falling`, `gamelan`, `incoming`, `intermission`, `magic`, `mechanical`, `pianobar`, `siren`, `spacealarm`, `tugboat`, `alien`, `climb`, `persistent`, `echo`, `updown`, `vibrate` ve `none`. `none` değeri sessiz demektir. Uygulamanın Pushover hesabına yüklediğin özel bir ses de çalışır. Adını yaz.
 - Satırı `config.json` dosyasına 2. bölümdeki anahtarlar gibi ekle: `{` satırının hemen altına. Satır virgülle biter. Sonra `sudo mini-watch doctor --offline` komutunu çalıştır. Sonra servisi yeniden başlat.
 - Yanlış bir tür ya da yanlış biçimli bir ad programı başlangıçta durdurur. Log sebebi gösterir.

@@ -8,6 +8,7 @@
   "alert_after_lock_min": 0,
   "comfort_close_wait": false,
   "lock_confirm": false,
+  "notify_drive_start": false,
   "notify_trip": false,
   "notify_battery": false,
   "notify_battery_below_pct": 100,

@@ -130,6 +130,9 @@ export const COMFORT_CLOSE_WAIT_S = 45;
 // A stop shorter than 10 minutes belongs to the same drive.
 const TRIP_START_WINDOW_S = 1200;
 const TRIP_GAP_S = 600;
+// Setting notify_drive_start: a start of a drive is announced only within 10 minutes of the first odometer increase.
+// A restart replays the last 24 hours of messages. This keeps it from announcing an old start.
+const DRIVE_START_WINDOW_S = 600;
 const MAX_TRIP_S = 12 * 3600;
 // Battery level (percent) and range. The first attribute that the car sends is used.
 const PERCENT_ATTRS = ['vehicle.powertrain.electric.battery.stateOfCharge.displayed', 'vehicle.drivetrain.batteryManagement.header'];
@@ -177,6 +180,8 @@ const TEXT = {
     closedBody: 'Everything is closed.',
     lockedTitle: 'MINI locked',
     lockedBody: 'Everything is closed.',
+    driveStartTitle: 'MINI started to move',
+    driveStartBody: (time) => `The drive has started (${time})`,
     trip: (duration) => `drive ${duration}`,
     duration: (hours, minutes) => (hours ? `${hours} h ${minutes} min` : `${minutes} min`),
     battery: (percent) => `battery ${percent}%`,
@@ -222,6 +227,8 @@ const TEXT = {
     closedBody: 'Her şey kapandı.',
     lockedTitle: 'MINI kilitlendi',
     lockedBody: 'Her şey kapalı.',
+    driveStartTitle: 'MINI hareket etmeye başladı',
+    driveStartBody: (time) => `Sürüş başladı (${time})`,
     trip: (duration) => `sürüş ${duration}`,
     duration: (hours, minutes) => (hours ? `${hours} sa ${minutes} dk` : `${minutes} dk`),
     battery: (percent) => `batarya %${percent}`,
@@ -311,6 +318,7 @@ export const DEFAULT_CONFIG = {
   remind_after_min: [30, 90], // Reminders: minutes after the first notification. [] = no reminder.
   park_after_idle_min: 30,
   lock_confirm: false, // true = a notification "locked, everything is closed" when you lock the car with all parts closed.
+  notify_drive_start: false, // true = a notification "MINI started to move" with the start time, at the first odometer increase of a drive.
   notify_trip: false, // true = the length of the last drive at the end of the first notifications (not the reminders), in parentheses.
   notify_battery: false, // true = the battery level and the range at the end of the first notifications (not the reminders), in parentheses.
   notify_battery_below_pct: 100, // 1 to 100. The battery level and the range show only when the level is below this percent. 100 = always.
@@ -320,7 +328,7 @@ export const DEFAULT_CONFIG = {
   ntfy_topic: '',
   // The emoji at the start of the title. An ntfy tag name for each kind of notification. A comma gives more
   // than one tag. The list of names: https://docs.ntfy.sh/emojis/. A missing key keeps its default.
-  ntfy_tags: { open: 'warning', still_open: 'warning', closed: 'white_check_mark', locked: 'lock', silence: 'grey_question', test: 'car' },
+  ntfy_tags: { open: 'warning', still_open: 'warning', closed: 'white_check_mark', locked: 'lock', silence: 'grey_question', test: 'car', drive_start: 'blue_car' },
   // The service that sends the notifications: "ntfy", "pushover", "both" (ntfy and Pushover) or "off" (no
   // notification). See docs/en/06-pushover.md.
   notify_service: 'ntfy',
@@ -384,7 +392,7 @@ export function checkConfig(cfg) {
       throw new Error(`"pushover_sounds.${kind}" must be the name of a Pushover sound, for example "echo". Now it is ${JSON.stringify(value)}.`);
     }
   }
-  for (const key of ['lock_confirm', 'comfort_close_wait', 'notify_trip', 'notify_battery']) {
+  for (const key of ['lock_confirm', 'comfort_close_wait', 'notify_drive_start', 'notify_trip', 'notify_battery']) {
     if (typeof cfg[key] !== 'boolean') throw new Error(`"${key}" must be true or false. Now it is ${JSON.stringify(cfg[key])}.`);
   }
   const below = cfg.notify_battery_below_pct;
@@ -1124,6 +1132,8 @@ export class Watcher {
     this.tripActive = false; // a drive runs (set at the first odometer value, ends when the lock leaves LOCKED)
     this.tripStartAt = 0; // the start of the last drive, 0 = unknown
     this.tripEndAt = 0; // the end of the last drive
+    this.driveStart = null; // a drive start that waits for its notification: { at, since }, or null
+    this.driveStartSentAt = 0; // the time of the odometer increase of the last announced drive start
     this.readings = new Map(); // attribute -> { value, unit } for the battery level and the range
     // The start of the park after the last drive, for the time in the text. It does not move until the next drive.
     this.parkLockAt = 0; // the first SECURED after the last drive
@@ -1184,6 +1194,7 @@ export class Watcher {
       tripActive: this.tripActive,
       tripStartAt: this.tripStartAt,
       tripEndAt: this.tripEndAt,
+      driveStartSentAt: this.driveStartSentAt,
       readings: [...this.readings],
       returnedAt: this.returnedAt,
       lockStatus: this.lockStatus,
@@ -1220,6 +1231,7 @@ export class Watcher {
     this.tripActive = Boolean(snap.tripActive);
     this.tripStartAt = snap.tripStartAt ?? 0;
     this.tripEndAt = snap.tripEndAt ?? 0;
+    this.driveStartSentAt = snap.driveStartSentAt ?? 0;
     this.readings = new Map(snap.readings ?? []);
     this.returnedAt = snap.returnedAt ?? 0;
     this.lockStatus = snap.lockStatus ?? null;
@@ -1259,6 +1271,38 @@ export class Watcher {
     if (!this.kmChangedAt && !this.driveEndAt) return 0;
     const lockSoon = this.parkLockAt && (!this.parkDoorAt || this.parkLockAt - this.parkDoorAt <= PARK_LOCK_WINDOW_S);
     return lockSoon ? this.parkLockAt : this.parkDoorAt || this.parkLockAt;
+  }
+
+  // Optional (notify_drive_start). The first odometer increase of a drive. The car was parked (a driver door opened since the last
+  // increase, or no increase for park_after_idle_min) and the last increase is at least TRIP_GAP_S (10 minutes) ago. So a stop of
+  // less than 10 minutes belongs to the same drive, and a traffic jam without a door is no new drive. The start time is the time
+  // the car locked itself (LOCKED) when that came after the last increase and at most TRIP_START_WINDOW_S before this one. Else it
+  // is the time of this increase. The car sends the odometer about 3 minutes (at most 10) after the start, so the message comes later.
+  // Call it before kmChangedAt changes. driveStartSentAt keeps a restart from announcing the same start twice.
+  noteDriveStart(at) {
+    if (!this.cfg.notify_drive_start || at <= this.driveStartSentAt) return;
+    const gap = this.kmChangedAt ? at - this.kmChangedAt : Infinity; // 0 = no increase seen yet
+    const parked = this.kmChangedAt <= this.lastDriverDoorAt || gap >= this.cfg.park_after_idle_min * 60;
+    if (!parked || gap < TRIP_GAP_S) return;
+    const lockedFirst = this.lockStatus === 'LOCKED' && this.lockedSince > this.kmChangedAt && at - this.lockedSince <= TRIP_START_WINDOW_S;
+    this.driveStart = { at, since: lockedFirst ? this.lockedSince : at };
+  }
+
+  // Sends the waiting drive start. It runs before the "no notification while driving" rule of check(). A start older than
+  // DRIVE_START_WINDOW_S is dropped. A failed notification keeps the start and the retry rules of notifyResult() apply.
+  async sendDriveStart() {
+    const start = this.driveStart;
+    if (this.clock() - start.at > DRIVE_START_WINDOW_S) {
+      this.driveStart = null;
+      return;
+    }
+    if (this.clock() < this.retryAt) return;
+    const t = textFor(this.cfg);
+    const time = formatTime(start.since, this.cfg, this.clock());
+    const sent = await notify(this.cfg, withName(t.driveStartTitle, this.name()), t.driveStartBody(time), 'default', tagFor(this.cfg, 'drive_start'), 'drive_start');
+    if (!this.notifyResult(sent)) return;
+    this.driveStartSentAt = start.at;
+    this.driveStart = null;
   }
 
   // The first odometer value of a drive. The drive started when the lock became LOCKED (the car locks itself).
@@ -1370,6 +1414,7 @@ export class Watcher {
         const km = Number(item?.value);
         if (Number.isFinite(km)) {
           if (this.lastKm !== null && km > this.lastKm) {
+            this.noteDriveStart(at); // Before kmChangedAt changes: it needs the time of the last increase.
             this.kmChangedAt = at;
             this.parkLockAt = this.parkDoorAt = 0; // The car drives. The next park starts later.
             this.returnedAt = 0;
@@ -1499,6 +1544,7 @@ export class Watcher {
   }
 
   async check() {
+    if (this.driveStart) await this.sendDriveStart();
     if (this.isDriving()) return; // No notification while driving.
     if (this.clock() < this.retryAt) return; // Wait after a failed notification.
     const t = textFor(this.cfg);

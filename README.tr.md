@@ -62,7 +62,7 @@ Bir hata mı buldun ya da yeni bir olay mı istiyorsun? Bu depoda bir issue aç.
 | Parça hala açık | İlk bildirimden 30 ve 90 dakika sonra hatırlatma. Sonra başka yok. Araca dönünce durur. |
 | Her şeyi kapattın | "Her şey kapandı" diyen tek bir mesaj. Araca döndüysen ve `lock_confirm` açıksa gelmez: bir sonraki kilit bunu söyler. |
 | Aracı kilitledin ve her parça kapalı | İsteğe bağlı (`lock_confirm`): "kilitlendi, her şey kapalı". Sistemin çalıştığını gösterir. |
-| Araç yolda | Bildirim yok |
+| Araç yolda | Bildirim yok. İsteğe bağlı (`notify_drive_start`): araç hareket etmeye başlayınca başlangıç saatiyle tek bir mesaj. |
 
 Tek bildirim, açık olan tüm parçaları sıralar. Aynı saate sahip parçalar saati paylaşır. Süreleri `config.json` dosyasından değiştirebilirsin.
 

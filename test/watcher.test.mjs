@@ -1469,7 +1469,8 @@ async function tagsOfADay(extra) {
 
 test('ntfy_tags: the defaults are the emoji of before', async () => {
   assert.deepEqual(await tagsOfADay({}), [['warning'], ['warning'], ['white_check_mark'], ['lock']]);
-  assert.deepEqual(Object.keys(DEFAULT_CONFIG.ntfy_tags).sort(), ['closed', 'locked', 'open', 'silence', 'still_open', 'test']);
+  assert.deepEqual(Object.keys(DEFAULT_CONFIG.ntfy_tags).sort(), ['closed', 'drive_start', 'locked', 'open', 'silence', 'still_open', 'test']);
+  assert.equal(DEFAULT_CONFIG.ntfy_tags.drive_start, 'blue_car');
 });
 
 test('ntfy_tags: a kind that is set changes, the other kinds keep their default', async () => {
@@ -2106,4 +2107,147 @@ test('closed: the main loop checks every 5 seconds while a closed message waits,
   assert.equal(fleet.nextCheckDelayMs(), 5_000);
   watcher.openSince.set(WIN, 0);
   assert.equal(fleet.nextCheckDelayMs(), 10_000, 'a part is open: nothing waits');
+});
+
+// ---- Drive start (notify_drive_start): "MINI started to move" at the first odometer increase of a drive ----
+
+const START_EVENTS = [
+  [0, { [KM]: 100, [LOCK]: 'SECURED' }],
+  [1, { [LOCK]: 'UNLOCKED' }],
+  [1.5, DOOR_OPEN],
+  [1.8, DOOR_CLOSED],
+  [2, { [LOCK]: 'LOCKED' }], // the car locks itself when it starts to drive
+];
+const startsOf = (sent) => sent.filter(([, text]) => /started to move|hareket etmeye başladı/.test(text));
+const DRIVE_START = { notify_drive_start: true };
+
+test('drive start: off by default and it must be true or false', async () => {
+  assert.equal(DEFAULT_CONFIG.notify_drive_start, false);
+  checkConfig({ ...DEFAULT_CONFIG, notify_drive_start: true });
+  assert.throws(() => checkConfig({ ...DEFAULT_CONFIG, notify_drive_start: 'yes' }), /notify_drive_start/);
+  assert.deepEqual(startsOf(await simulate(lockedTrip(), 0, 40)), [], 'off: no start notification');
+});
+
+test('drive start: one notification at the first odometer increase, with the time the car locked itself', async () => {
+  const sent = startsOf(await simulate(lockedTrip(), 0, 40, DRIVE_START));
+  assert.equal(sent.length, 1, 'one for the whole drive, not one for each odometer increase');
+  assert.equal(sent[0][0], 6, 'the first increase of the odometer is at minute 6');
+  assert.match(sent[0][1], /MINI started to move: The drive has started \(00:02\)$/, 'the start time is the lock at minute 2');
+});
+
+test('drive start: Turkish text', async () => {
+  const sent = startsOf(await simulate(lockedTrip(), 0, 40, { ...DRIVE_START, language: 'tr' }));
+  assert.match(sent[0][1], /MINI hareket etmeye başladı: Sürüş başladı \(00:02\)$/);
+});
+
+test('drive start: without lock data the start time is the time of the odometer increase', async () => {
+  const events = [[0, { [KM]: 100 }], [1, DOOR_OPEN], [1.3, DOOR_CLOSED], [6, { [KM]: 101 }], [9, { [KM]: 102 }]];
+  const sent = startsOf(await simulate(events, 0, 20, DRIVE_START));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0][1], /\(00:06\)$/);
+});
+
+test('drive start: a stop of less than 10 minutes (the driver door opens) is the same drive', async () => {
+  const events = [
+    ...START_EVENTS,
+    [6, { [KM]: 101 }], [9, { [KM]: 102 }],
+    [10, { [LOCK]: 'UNLOCKED' }], [10.5, DOOR_OPEN], [10.8, DOOR_CLOSED], [11.5, { [LOCK]: 'LOCKED' }],
+    [12, { [KM]: 103 }], [15, { [KM]: 104 }],
+  ];
+  assert.equal(startsOf(await simulate(events, 0, 40, DRIVE_START)).length, 1);
+});
+
+test('drive start: after a park with the driver door and 10 minutes or more, the next increase is a new drive', async () => {
+  const events = [
+    ...START_EVENTS,
+    [6, { [KM]: 101 }], [9, { [KM]: 102 }],
+    [10, { [LOCK]: 'UNLOCKED' }], [10.5, DOOR_OPEN], [10.8, DOOR_CLOSED], // the driver gets out
+    [25, DOOR_OPEN], [25.3, DOOR_CLOSED], [26.5, { [LOCK]: 'LOCKED' }], // the driver gets in again
+    [30, { [KM]: 103 }], [33, { [KM]: 104 }],
+  ];
+  const sent = startsOf(await simulate(events, 0, 45, DRIVE_START));
+  assert.deepEqual(sent.map(([minute]) => minute), [6, 30]);
+  assert.match(sent[0][1], /\(00:02\)$/);
+  assert.match(sent[1][1], /\(00:26\)$/, 'the lock of the second drive');
+});
+
+test('drive start: a traffic jam (13 minutes without an odometer increase, no door) is no new drive', async () => {
+  const events = [...START_EVENTS, [6, { [KM]: 101 }], [9, { [KM]: 102 }], [22, { [KM]: 103 }], [25, { [KM]: 104 }]];
+  assert.equal(startsOf(await simulate(events, 0, 40, DRIVE_START)).length, 1);
+});
+
+test('drive start: a wait in the car of 30 minutes or more without a door is a new drive', async () => {
+  const events = [...START_EVENTS, [6, { [KM]: 101 }], [9, { [KM]: 102 }], [45, { [KM]: 103 }]];
+  assert.deepEqual(startsOf(await simulate(events, 0, 60, DRIVE_START)).map(([minute]) => minute), [6, 45]);
+});
+
+test('drive start: a start older than 10 minutes is not announced (history replay), and an announced start is not repeated after a restart', async () => {
+  const old = virtualWatcher(DRIVE_START);
+  old.watcher.onData(msg({ [KM]: 100 }), old.at(0));
+  old.watcher.onData(msg({ [KM]: 101 }), old.at(10));
+  assert.deepEqual(old.watcher.driveStart, { at: 600, since: 600 });
+  old.at(40); // a restart 30 minutes later replays the old messages
+  assert.deepEqual(await logsDuring(() => old.watcher.check()), []);
+  assert.equal(old.watcher.driveStart, null);
+
+  const first = virtualWatcher(DRIVE_START);
+  first.watcher.onData(msg({ [KM]: 100 }), first.at(0));
+  first.watcher.onData(msg({ [KM]: 101 }), first.at(10));
+  first.at(10.5);
+  assert.equal((await logsDuring(() => first.watcher.check())).length, 1);
+  assert.equal(first.watcher.driveStartSentAt, 600);
+  const second = virtualWatcher(DRIVE_START);
+  second.watcher.restoreWatch(first.watcher.snapshot());
+  second.watcher.onData(msg({ [KM]: 100 }), second.at(0)); // the replay of the same messages
+  second.watcher.onData(msg({ [KM]: 101 }), second.at(10));
+  second.at(10.5);
+  assert.equal(second.watcher.driveStart, null);
+  assert.deepEqual(await logsDuring(() => second.watcher.check()), []);
+
+  // Defence in depth: the sent time alone keeps the start from being announced again, also when the saved
+  // time of the last odometer increase is missing.
+  const third = virtualWatcher(DRIVE_START);
+  third.watcher.restoreWatch({ ...first.watcher.snapshot(), kmChangedAt: 0, lastKm: 100 });
+  third.watcher.onData(msg({ [KM]: 101 }), third.at(10));
+  third.at(10.5);
+  assert.equal(third.watcher.driveStart, null);
+});
+
+test('drive start: a failed notification keeps the start and the retry sends it, after 10 minutes it is dropped', async () => {
+  let clock = 1000;
+  const watcher = new Watcher({ ...ntfyConfig, ...DRIVE_START }, { clock: () => clock, random: () => 0.5 });
+  watcher.onData(msg({ [KM]: 100 }), clock - 5000);
+  clock += 100;
+  watcher.onData(msg({ [KM]: 101 }), clock);
+  const calls = await withFakeNtfy([500, 200], async () => {
+    await watcher.check(); // HTTP 500
+    assert.ok(watcher.driveStart, 'the start waits');
+    assert.equal(watcher.driveStartSentAt, 0);
+    assert.equal(watcher.retryAt, 1130);
+    clock += 29;
+    await watcher.check(); // still in the wait
+    clock += 1;
+    await watcher.check(); // sent
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].title, 'MINI started to move');
+  assert.equal(watcher.driveStart, null);
+  assert.equal(watcher.driveStartSentAt, 1100);
+
+  const late = new Watcher({ ...ntfyConfig, ...DRIVE_START }, { clock: () => clock, random: () => 0.5 });
+  late.onData(msg({ [KM]: 100 }), clock - 5000);
+  late.onData(msg({ [KM]: 101 }), clock);
+  const lateCalls = await withFakeNtfy([500], async () => {
+    await late.check(); // HTTP 500
+    clock += 601; // the wait of the retry is over, and so is the window
+    await late.check();
+  });
+  assert.equal(lateCalls.length, 1, 'no second try after the window');
+  assert.equal(late.driveStart, null);
+});
+
+test('drive start: it comes while the car drives, before the "no notification while driving" rule, and it does not block the other notifications', async () => {
+  const sent = await simulate(lockedTrip(), 0, 40, DRIVE_START);
+  const kinds = sent.map(([minute, text]) => [minute, /started to move/.test(text) ? 'start' : /part is open/.test(text) ? 'open' : 'other']);
+  assert.deepEqual(kinds, [[6, 'start'], [24, 'open']]);
 });

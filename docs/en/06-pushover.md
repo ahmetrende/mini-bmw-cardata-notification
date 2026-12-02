@@ -152,7 +152,7 @@ Example. A part is open: the sound `echo`. Everything is closed: the default sou
   "pushover_sounds": {"open": "echo", "still_open": "echo"},
 ```
 
-- The kinds are `open` (a part is open), `still_open` (a part is still open), `closed` (everything is closed), `locked` (locked, everything is closed), `silence` and `test`. A kind that is not in the list uses the default sound of the Pushover app.
+- The kinds are `open` (a part is open), `still_open` (a part is still open), `closed` (everything is closed), `locked` (locked, everything is closed), `silence`, `test` and `drive_start` (the car starts to move). A kind that is not in the list uses the default sound of the Pushover app.
 - A value is the name of a Pushover sound, for example `echo`, `siren` or `magic`. According to pushover.net, the names are: `pushover`, `bike`, `bugle`, `cashregister`, `classical`, `cosmic`, `falling`, `gamelan`, `incoming`, `intermission`, `magic`, `mechanical`, `pianobar`, `siren`, `spacealarm`, `tugboat`, `alien`, `climb`, `persistent`, `echo`, `updown`, `vibrate` and `none`. The value `none` means no sound. A custom sound that you upload to the Pushover account of the application works too. Write its name.
 - Add the line to `config.json` in the same way as the keys in part 2: directly after the `{` line. The line ends with a comma. Then run `sudo mini-watch doctor --offline`. Then restart the service.
 - A wrong kind or a wrong form of a name stops the program at the start. The log shows the reason.
