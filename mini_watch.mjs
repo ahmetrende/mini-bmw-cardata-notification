@@ -55,7 +55,9 @@ const REPLAY_HOURS = 24;
 const HTTP_TIMEOUT_MS = 15_000;
 const MAX_HTTP_BODY_BYTES = 64 * 1024;
 const MAX_PAYLOAD_BYTES = 64 * 1024; // A stream message has about 300 bytes. A larger one is not stored.
-const HISTORY_MAX_BYTES = 10 * 1024 * 1024; // At this size messages.jsonl becomes messages.jsonl.1. Two files at most.
+// At this size messages.jsonl becomes messages.jsonl.1. Two files at most (200 MB). The restart replay streams both
+// files: about 1 second for 15 MB on an e2-micro server, so about 15 seconds for 200 MB.
+const HISTORY_MAX_BYTES = 100 * 1024 * 1024;
 // After a failed notification, the base wait is 30 seconds. It doubles with each failure in a row
 // (30, 60, 120, 240, 480 seconds) and stops at NOTIFY_RETRY_MAX_S (10 minutes). notifyResult multiplies
 // it by a random factor from 0.8 to 1.2, so the longest wait is about 12 minutes.
