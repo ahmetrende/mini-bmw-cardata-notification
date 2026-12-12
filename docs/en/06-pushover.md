@@ -159,7 +159,7 @@ Example. A part is open: the sound `echo`. Everything is closed: the default sou
 - `sudo mini-watch doctor` asks Pushover for its list of sounds. A name that Pushover does not know shows as `WARN`.
 - A wrong name does not lose a notification. If Pushover refuses the sound with an answer that names the sound, the program sends the notification again with the default sound. A log line says it. Each notification then needs two requests, so correct the name.
 - The priority does not change. "A part is open" has priority 1. The sound and the priority are two separate settings.
-- **Not yet tested on a phone.**
+- **Tested on one iPhone.** The author heard `echo` (`open`, `still_open`) and `bike` (`drive_start`) with real notifications (confirmed on 2026-12-13). The retry with the default sound after a refused sound is tested only with fake data.
 
 ## What stays the same
 

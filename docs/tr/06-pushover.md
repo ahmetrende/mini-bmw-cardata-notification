@@ -159,7 +159,7 @@ Varsayılan olarak Pushover uygulaması her bildirimde kendi varsayılan sesini 
 - `sudo mini-watch doctor` Pushover'dan ses listesini ister. Pushover'ın tanımadığı bir ad `WARN` olarak görünür.
 - Yanlış bir ad bildirimi kaybettirmez. Pushover sesi, sesi adıyla belirten bir yanıtla reddederse program bildirimi varsayılan sesle yeniden yollar. Log'da bir satır bunu söyler. Her bildirim o zaman iki istek gerektirir, bu yüzden adı düzelt.
 - Öncelik değişmez. "Parça açık" bildirimi 1 önceliğiyle gider. Ses ve öncelik iki ayrı ayardır.
-- **Henüz bir telefonda denenmedi.**
+- **Bir iPhone'da denendi.** Yazar gerçek bildirimlerde `echo` (`open`, `still_open`) ve `bike` (`drive_start`) seslerini duydu (13 Aralık 2026'da teyit edildi). Reddedilen sesten sonra varsayılan sesle yeniden yollama yalnız sahte veriyle test edildi.
 
 ## Neler aynı kalır?
 
