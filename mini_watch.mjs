@@ -135,6 +135,21 @@ const TRIP_GAP_S = 600;
 // Setting notify_drive_start: a start of a drive is announced only within 10 minutes of the first odometer increase.
 // A restart replays the last 24 hours of messages. This keeps it from announcing an old start.
 const DRIVE_START_WINDOW_S = 600;
+// notify_drive_start with the location attributes: a start also counts when the car locked itself (LOCKED) and the position
+// is at least DRIVE_MOVE_M from the position at the lock in DRIVE_MOVE_SAMPLES location messages in a row. The odometer counts
+// whole kilometres, so a slow start (for example in a car park) gives no odometer increase for a long time. Two messages in a
+// row keep a single GPS jump (for example in a covered car park) from starting a drive.
+const LATITUDE = 'vehicle.cabin.infotainment.navigation.currentLocation.latitude';
+const LONGITUDE = 'vehicle.cabin.infotainment.navigation.currentLocation.longitude';
+const DRIVE_MOVE_M = 100;
+const DRIVE_MOVE_SAMPLES = 2;
+
+// The distance in metres between two positions ({ lat, lon } in degrees), with the haversine formula.
+function distanceM(a, b) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const x = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(x));
+}
 const MAX_TRIP_S = 12 * 3600;
 // Battery level (percent) and range. The first attribute that the car sends is used.
 const PERCENT_ATTRS = ['vehicle.powertrain.electric.battery.stateOfCharge.displayed', 'vehicle.drivetrain.batteryManagement.header'];
@@ -1136,6 +1151,10 @@ export class Watcher {
     this.tripEndAt = 0; // the end of the last drive
     this.driveStart = null; // a drive start that waits for its notification: { at, since }, or null
     this.driveStartSentAt = 0; // the time of the odometer increase of the last announced drive start
+    this.driveStartLock = 0; // lockedSince of the drive start that is announced or waiting, 0 = none
+    this.position = null; // { lat, lon } from the last location messages, or null
+    this.lockedPosition = null; // the position when the lock last changed to LOCKED, or null
+    this.farSamples = 0; // location messages in a row at least DRIVE_MOVE_M from lockedPosition
     this.readings = new Map(); // attribute -> { value, unit } for the battery level and the range
     // The start of the park after the last drive, for the time in the text. It does not move until the next drive.
     this.parkLockAt = 0; // the first SECURED after the last drive
@@ -1197,6 +1216,7 @@ export class Watcher {
       tripStartAt: this.tripStartAt,
       tripEndAt: this.tripEndAt,
       driveStartSentAt: this.driveStartSentAt,
+      driveStartLock: this.driveStartLock,
       readings: [...this.readings],
       returnedAt: this.returnedAt,
       lockStatus: this.lockStatus,
@@ -1234,6 +1254,7 @@ export class Watcher {
     this.tripStartAt = snap.tripStartAt ?? 0;
     this.tripEndAt = snap.tripEndAt ?? 0;
     this.driveStartSentAt = snap.driveStartSentAt ?? 0;
+    this.driveStartLock = snap.driveStartLock ?? 0;
     this.readings = new Map(snap.readings ?? []);
     this.returnedAt = snap.returnedAt ?? 0;
     this.lockStatus = snap.lockStatus ?? null;
@@ -1282,12 +1303,34 @@ export class Watcher {
   // is the time of this increase. The car sends the odometer about 3 minutes (at most 10) after the start, so the message comes later.
   // Call it before kmChangedAt changes. driveStartSentAt keeps a restart from announcing the same start twice.
   noteDriveStart(at) {
-    if (!this.cfg.notify_drive_start || at <= this.driveStartSentAt) return;
+    if (!this.cfg.notify_drive_start || at <= this.driveStartSentAt || this.announcedThisDrive(at)) return;
     const gap = this.kmChangedAt ? at - this.kmChangedAt : Infinity; // 0 = no increase seen yet
     const parked = this.kmChangedAt <= this.lastDriverDoorAt || gap >= this.cfg.park_after_idle_min * 60;
     if (!parked || gap < TRIP_GAP_S) return;
     const lockedFirst = this.lockStatus === 'LOCKED' && this.lockedSince > this.kmChangedAt && at - this.lockedSince <= TRIP_START_WINDOW_S;
     this.driveStart = { at, since: lockedFirst ? this.lockedSince : at };
+    this.driveStartLock = lockedFirst ? this.lockedSince : 0;
+  }
+
+  // True when this drive start is announced or waiting already: by the same LOCKED, or after the last time the driver got in
+  // and less than park_after_idle_min ago. So the position and then the odometer do not announce one drive twice.
+  announcedThisDrive(at) {
+    if (this.driveStart) return true; // A start waits for its notification.
+    if (at - this.driveStartSentAt >= this.cfg.park_after_idle_min * 60) return false;
+    return (this.lockStatus === 'LOCKED' && this.lockedSince > 0 && this.driveStartLock === this.lockedSince) || this.driveStartSentAt > this.lastDriverDoorAt;
+  }
+
+  // Optional (notify_drive_start), with the location attributes in the stream: see DRIVE_MOVE_M. The rules for a new drive
+  // of noteDriveStart() apply too: the car was parked, and the last odometer increase is at least TRIP_GAP_S ago.
+  noteDriveMove(at) {
+    if (!this.cfg.notify_drive_start || this.lockStatus !== 'LOCKED' || !this.lockedPosition || this.announcedThisDrive(at)) return;
+    const gap = this.kmChangedAt ? at - this.kmChangedAt : Infinity;
+    const parked = this.kmChangedAt <= this.lastDriverDoorAt || gap >= this.cfg.park_after_idle_min * 60;
+    if (!parked || gap < TRIP_GAP_S) return;
+    this.farSamples = distanceM(this.lockedPosition, this.position) >= DRIVE_MOVE_M ? this.farSamples + 1 : 0;
+    if (this.farSamples < DRIVE_MOVE_SAMPLES) return;
+    this.driveStart = { at, since: this.lockedSince };
+    this.driveStartLock = this.lockedSince;
   }
 
   // Sends the waiting drive start. It runs before the "no notification while driving" rule of check(). A start older than
@@ -1430,6 +1473,13 @@ export class Watcher {
           }
           this.lastKm = km;
         }
+      } else if (name === LATITUDE || name === LONGITUDE) {
+        const degrees = Number(item?.value);
+        if (Number.isFinite(degrees)) {
+          this.position = { ...(this.position ?? {}), [name === LATITUDE ? 'lat' : 'lon']: degrees };
+          // The car sends the latitude and the longitude in each burst. The longitude counts as one location message.
+          if (name === LONGITUDE && Number.isFinite(this.position.lat)) this.noteDriveMove(at);
+        }
       } else if (name === LOCK) {
         const status = String(item?.value ?? '').toUpperCase();
         if (status && status !== this.lockStatus) {
@@ -1443,6 +1493,8 @@ export class Watcher {
           if (status === 'LOCKED') {
             this.parkLockAt = this.parkDoorAt = this.returnedAt = 0; // A drive starts.
             this.lockedSince = at;
+            this.lockedPosition = this.position && Number.isFinite(this.position.lat) && Number.isFinite(this.position.lon) ? { ...this.position } : null;
+            this.farSamples = 0;
           }
           if (status === 'UNLOCKED') {
             this.lastUnlockAt = at;

@@ -2251,3 +2251,45 @@ test('drive start: it comes while the car drives, before the "no notification wh
   const kinds = sent.map(([minute, text]) => [minute, /started to move/.test(text) ? 'start' : /part is open/.test(text) ? 'open' : 'other']);
   assert.deepEqual(kinds, [[6, 'start'], [24, 'open']]);
 });
+
+// ---- Drive start by the position (the odometer counts whole kilometres: a slow start in a car park) ----
+
+const LAT = 'vehicle.cabin.infotainment.navigation.currentLocation.latitude';
+const LON = 'vehicle.cabin.infotainment.navigation.currentLocation.longitude';
+const at0 = (lat) => ({ [LAT]: lat, [LON]: 29 });
+const STEP = 0.00027; // about 30 m to the north
+// Parked at minute 0, the driver gets in, the car locks itself at minute 2, then moves 30 m in each minute. No odometer increase.
+const slowExit = (extra = []) => [
+  [0, { [KM]: 100, [LOCK]: 'SECURED', ...at0(41) }],
+  [1, { [LOCK]: 'UNLOCKED' }],
+  [1.5, DOOR_OPEN],
+  [1.8, DOOR_CLOSED],
+  [2, { [LOCK]: 'LOCKED' }],
+  ...[3, 4, 5, 6, 7, 8].map((m) => [m, at0(41 + STEP * (m - 2))]),
+  ...extra,
+];
+
+test('drive start by position: 100 m from the lock in two messages in a row, without an odometer increase', async () => {
+  const sent = startsOf(await simulate(slowExit(), 0, 20, DRIVE_START));
+  assert.deepEqual(sent.map(([m]) => m), [7], 'far from minute 6 (120 m), the second far message at minute 7');
+  assert.match(sent[0][1], /The drive has started \(00:02\)$/);
+});
+
+test('drive start by position: one GPS jump is no start, and the setting off gives nothing', async () => {
+  const jump = [
+    [0, { [KM]: 100, [LOCK]: 'SECURED', ...at0(41) }], [1, { [LOCK]: 'UNLOCKED' }], [1.5, DOOR_OPEN], [1.8, DOOR_CLOSED], [2, { [LOCK]: 'LOCKED' }],
+    [3, at0(41.002)], [4, at0(41)], [5, at0(41.002)], [6, at0(41)],
+  ];
+  assert.deepEqual(startsOf(await simulate(jump, 0, 20, DRIVE_START)), []);
+  assert.deepEqual(startsOf(await simulate(slowExit(), 0, 20)), []);
+});
+
+test('drive start by position: the odometer increase after it does not announce the same drive again', async () => {
+  const sent = startsOf(await simulate(slowExit([[12, { [KM]: 101 }], [15, { [KM]: 102 }]]), 0, 30, DRIVE_START));
+  assert.deepEqual(sent.map(([m]) => m), [7]);
+});
+
+test('drive start by position: positions while the car is not locked by itself give nothing', async () => {
+  const walk = [[0, { [KM]: 100, [LOCK]: 'SECURED', ...at0(41) }], [1, { [LOCK]: 'UNLOCKED' }], ...[3, 4, 5, 6].map((m) => [m, at0(41 + STEP * m)])];
+  assert.deepEqual(startsOf(await simulate(walk, 0, 20, DRIVE_START)), []);
+});
