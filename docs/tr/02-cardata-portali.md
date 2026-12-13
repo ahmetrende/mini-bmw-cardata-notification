@@ -77,6 +77,8 @@ Kutuda iki anahtar var. Anahtarları **bu sırayla** aç:
 | `vehicle.drivetrain.electricEngine.kombiRemainingElectricRange` | Kalan elektrik menzili. `notify_battery` ayarı için. Denenmedi. Alternatifler: `vehicle.drivetrain.electricEngine.remainingElectricRange` ve `vehicle.drivetrain.lastRemainingRange`. |
 | `vehicle.drivetrain.electricEngine.charging.status` | Şarj durumu: `INITIALIZATION`, `CHARGINGACTIVE`, `CHARGINGPAUSED`, `CHARGINGENDED`, `CHARGINGERROR` veya `NOCHARGING`. `notify_battery` ayarı için. Test edilen araç yolluyor. |
 | `vehicle.body.chargingPort.status` | Fiş durumu: `CONNECTED` veya `DISCONNECTED`. `notify_battery` ayarı için. Test edilen araç yolluyor. |
+| `vehicle.cabin.infotainment.navigation.currentLocation.latitude` | Konum. Yalnız `notify_drive_start` ayarı için. Boylamla birlikte seç. Program o zaman sürüş başlangıcını 100 m'lik hareketten de bulur. Program aracın konumlarını sunucudaki `messages.jsonl` geçmiş dosyasına yazar. Bildirim metninde konum yoktur. Sunucuda konum istemiyorsan bu alanı seçme. |
+| `vehicle.cabin.infotainment.navigation.currentLocation.longitude` | Konum. Yalnız `notify_drive_start` ayarı için. Enlemle birlikte seç. Aynı gizlilik notu geçerlidir. |
 
 Portal, araç tipine uygun attribute'ları gösterir. Akış ise yalnızca aracının desteklediklerini yollar. Eksik bir attribute hata vermez, ama o parça için bildirim çalışmaz.
 

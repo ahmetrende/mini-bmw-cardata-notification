@@ -4,7 +4,7 @@
 
 [Türkçe README](README.tr.md)
 
-Start here: [Step 1 of 5, the setup guide](docs/en/02-cardata-portal.md). The full setup takes about 1 hour.
+Start here: [Step 1 of 5, the setup guide](docs/en/02-cardata-portal.md). An AI coding agent can do the setup for you with [AGENTS.md](AGENTS.md). You do the logins, the terms and the approvals.
 
 ## What it does
 
@@ -62,7 +62,7 @@ Found a problem, or do you need a new event? Open an issue in this repository.
 | A part is still open | Reminders 30 and 90 minutes after the first notification. Then no more. They stop when you come back to the car. |
 | You close all parts | One message that says everything is closed. Not when you came back to the car and `lock_confirm` is on: then the next lock says it. |
 | You lock the car and all parts are closed | Optional (`lock_confirm`): "locked, everything is closed". It shows that the system works. |
-| You drive | No notification. Optional (`notify_drive_start`): one message with the start time when the car starts to move. |
+| You drive | No notification. Optional (`notify_drive_start`): one message with the start time when the car starts to move, or after a move of 100 m (with the location attributes). |
 
 One notification lists all open parts. Parts with the same time share it. You change the wait times in `config.json`.
 
@@ -74,7 +74,7 @@ Optional: the program can send the notifications through Pushover instead of ntf
 
 - **Lock state only on some cars.** The tested car sends the central lock (`vehicle.cabin.door.status`). The program then knows when you lock the car and when the car drives. Without it, the program reacts to "parked and open" only.
 - **No ignition or speed data** on the tested car. The program finds driving from the odometer and the lock.
-- **Without a lock, the notification comes 10 minutes after the driver door opens.** After a drive starts, the first odometer value comes in 3 to 7 minutes. A shorter wait gives false notifications at the start of a drive.
+- **Without a lock, the notification comes 10 minutes after the driver door opens.** After a drive starts, the first odometer value comes in about 3 minutes, and in 10 minutes at most. A shorter wait gives false notifications at the start of a drive.
 - **A long stop without the driver door opening** (30 minutes or more) counts as parked.
 - **No delivery guarantee.** A notification can be lost between ntfy.sh and the phone. ntfy gives no delivery confirmation. In the author's setup, 4 notifications did not appear on the author's phone in 19 days. This is the author's report of one setup. It is not a general loss rate. See [Lost notifications](docs/en/03-ntfy.md#lost-notifications).
 - **One connection for each account.** Do not run the program twice with the same account.
@@ -87,6 +87,7 @@ Optional: the program can send the notifications through Pushover instead of ntf
 - The ntfy topic name works like a password. Use a long random name.
 - With Pushover, the token and the user key in `config.json` are secrets too.
 - Notifications go through the ntfy.sh server, or through Pushover when you select it. The text has no location, plate number or VIN.
+- With the two location attributes in the portal selection, the program writes the positions of the car to `messages.jsonl` on your server. Do not select them if you do not want this.
 - The server accepts no incoming connection. SSH works only through the Google IAP tunnel.
 - You can delete all access in the MINI portal. Press "Delete stream" and "Delete Client".
 

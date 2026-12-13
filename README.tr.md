@@ -4,7 +4,7 @@
 
 [English README](README.md)
 
-Başlamak için: [1. adım, kurulum rehberi](docs/tr/02-cardata-portali.md). Kurulum yaklaşık 1 saat sürer.
+Başlamak için: [1. adım, kurulum rehberi](docs/tr/02-cardata-portali.md). Bir yapay zeka kodlama aracı kurulumu [AGENTS.md](AGENTS.md) ile senin yerine yapabilir. Girişleri, şartları ve onayları sen yaparsın.
 
 ## Ne işe yarar?
 
@@ -62,7 +62,7 @@ Bir hata mı buldun ya da yeni bir olay mı istiyorsun? Bu depoda bir issue aç.
 | Parça hala açık | İlk bildirimden 30 ve 90 dakika sonra hatırlatma. Sonra başka yok. Araca dönünce durur. |
 | Her şeyi kapattın | "Her şey kapandı" diyen tek bir mesaj. Araca döndüysen ve `lock_confirm` açıksa gelmez: bir sonraki kilit bunu söyler. |
 | Aracı kilitledin ve her parça kapalı | İsteğe bağlı (`lock_confirm`): "kilitlendi, her şey kapalı". Sistemin çalıştığını gösterir. |
-| Araç yolda | Bildirim yok. İsteğe bağlı (`notify_drive_start`): araç hareket etmeye başlayınca başlangıç saatiyle tek bir mesaj. |
+| Araç yolda | Bildirim yok. İsteğe bağlı (`notify_drive_start`): araç hareket etmeye başlayınca ya da 100 m hareket edince (konum alanlarıyla) başlangıç saatiyle tek bir mesaj. |
 
 Tek bildirim, açık olan tüm parçaları sıralar. Aynı saate sahip parçalar saati paylaşır. Süreleri `config.json` dosyasından değiştirebilirsin.
 
@@ -74,7 +74,7 @@ Bildirimler birden fazla telefona gelebilir. Her telefon aynı konuya abone olur
 
 - **Kilit durumu her araçta yok.** Test edilen araç merkezi kilit bilgisini (`vehicle.cabin.door.status`) yolluyor. Program böylece aracı kilitlediğini ve aracın yolda olduğunu anlar. Bu bilgi yoksa yalnızca "park edildi ve açık" durumuna bakar.
 - **Test edilen araç kontak ve hız bilgisi yollamıyor.** Program, aracın yolda olduğunu kilometre sayacından ve kilitten anlar.
-- **Kilitlemezsen bildirim, sürücü kapısı açıldıktan 10 dakika sonra gelir.** Araç ilk kilometre verisini yola çıktıktan 3-7 dakika sonra yollar. Daha kısa bir bekleme, yola çıkarken yanlış bildirim üretir.
+- **Kilitlemezsen bildirim, sürücü kapısı açıldıktan 10 dakika sonra gelir.** Araç ilk kilometre verisini yola çıktıktan yaklaşık 3 dakika sonra, en geç 10 dakikada yollar. Daha kısa bir bekleme, yola çıkarken yanlış bildirim üretir.
 - **Sürücü kapısı açılmadan uzun süre durursan** (30 dakika veya daha fazla) araç park edilmiş sayılır.
 - **Teslim garantisi yok.** Bir bildirim ntfy.sh ile telefon arasında kaybolabilir. ntfy teslim onayı vermez. Yazarın kurulumunda 19 gün içinde 4 bildirim yazarın telefonunda görünmedi. Bu, yazarın tek bir kurulumdaki gözlemi. Genel bir kayıp oranı değil. Bkz. [Kaybolan bildirimler](docs/tr/03-ntfy.md#kaybolan-bildirimler).
 - **Hesap başına tek bağlantı var.** Programı aynı hesapla iki yerde çalıştırma.
@@ -87,6 +87,7 @@ Bildirimler birden fazla telefona gelebilir. Her telefon aynı konuya abone olur
 - ntfy konu adı parola gibi davranır. Uzun ve rastgele bir ad seç.
 - Pushover kullanıyorsan `config.json` içindeki token ve kullanıcı anahtarı da gizlidir.
 - Bildirimler ntfy.sh sunucusundan ya da Pushover'ı seçersen Pushover'dan geçer. Metinde konum, plaka ya da VIN yoktur.
+- Portal seçiminde iki konum alanı varsa program aracın konumlarını sunucundaki `messages.jsonl` dosyasına yazar. Bunu istemiyorsan alanları seçme.
 - Sunucu dışarıdan gelen hiçbir bağlantıyı kabul etmez. SSH yalnızca Google IAP tüneliyle açılır.
 - Erişimi istediğin zaman kapatabilirsin. MINI portalında "Delete stream" ve "Delete Client" düğmelerine bas.
 

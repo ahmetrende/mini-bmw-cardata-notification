@@ -77,6 +77,8 @@ Do **not** press **Authenticate device** now. You use that button in Step 3, aft
 | `vehicle.drivetrain.electricEngine.kombiRemainingElectricRange` | Remaining electric range. For the setting `notify_battery`. Not tested. Alternatives: `vehicle.drivetrain.electricEngine.remainingElectricRange` and `vehicle.drivetrain.lastRemainingRange`. |
 | `vehicle.drivetrain.electricEngine.charging.status` | Charging state: `INITIALIZATION`, `CHARGINGACTIVE`, `CHARGINGPAUSED`, `CHARGINGENDED`, `CHARGINGERROR` or `NOCHARGING`. For the setting `notify_battery`. The tested car sends it. |
 | `vehicle.body.chargingPort.status` | Plug state: `CONNECTED` or `DISCONNECTED`. For the setting `notify_battery`. The tested car sends it. |
+| `vehicle.cabin.infotainment.navigation.currentLocation.latitude` | Position. Only for the setting `notify_drive_start`. Select it together with the longitude. The program then also finds a drive start from a move of 100 m. The program writes the positions of the car to the history file `messages.jsonl` on the server. The notification text has no location. Do not select it if you do not want positions on the server. |
+| `vehicle.cabin.infotainment.navigation.currentLocation.longitude` | Position. Only for the setting `notify_drive_start`. Select it together with the latitude. The same privacy note applies. |
 
 The portal shows the attributes that exist for your car type. The stream sends only the attributes that your car supports. A missing attribute does not cause an error. The notification for that part does not work.
 
