@@ -260,3 +260,16 @@ test('setup input: before the person chose a language, a stop message is in Turk
   assert.equal(run.status, 1);
   assert.match(run.stderr, /^DURDU: /);
 });
+
+test('setup step: a step with a title prints the title when it runs, and nothing when it is done', () => {
+  const run = sh('LANGUAGE=en; work() { echo ran; }; step one work "Sunucu açılıyor." "Creating the server."; step one work "Sunucu açılıyor." "Creating the server."');
+  assert.equal(run.stdout, '==> Creating the server.\nran\n');
+  assert.equal(sh('LANGUAGE=tr; work() { :; }; step one work "Sunucu açılıyor." "Creating the server."').stdout, '==> Sunucu açılıyor.\n');
+});
+
+test('setup: the long steps of the whole script have a title', () => {
+  const run = sh(`${FAKE}\nmain --dry-run`, { input: `en\n${ID}\n\n\n\n` });
+  for (const title of ['Creating the project', 'Setting the budget alert', 'Creating the server', 'Closing the server to the internet', 'Installing the program on the server', 'Starting the service', 'Sending a test notification']) {
+    assert.ok(run.stdout.includes(`==> ${title}`), title);
+  }
+});

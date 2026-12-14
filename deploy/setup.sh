@@ -42,8 +42,11 @@ state_set() {
   [ "$DRY_RUN" = 1 ] && return 0
   (umask 077; touch "$STATE"; { grep -v "^$1=" "$STATE" || true; printf '%s=%s\n' "$1" "$2"; } >"$STATE.new"; mv "$STATE.new" "$STATE")
 }
+# step <name> <function> [<Turkish title> <English title>]: runs the function one time. A long step gets a title,
+# so the person sees that the script works.
 step() {
   if [ "$(state_get "done_$1")" = 1 ]; then return 0; fi
+  if [ -n "${3:-}" ]; then m "==> $3" "==> $4"; fi
   "$2"
   state_set "done_$1" 1
 }
@@ -218,6 +221,7 @@ start_service() {
 
 # Not a step: it runs at each start of the script. So the person can try again after a change on the phone.
 test_notification() {
+  m "==> Deneme bildirimi yollanıyor." "==> Sending a test notification."
   on_server "sudo mini-watch ntfy-test"
   m "Telefonuna bir deneme bildirimi gitti. Geldiyse kurulum bitti." "A test notification went to your phone. If it arrived, the setup is done."
   m "Gelmediyse telefon ayarlarında ntfy bildirimlerini aç ve şunu çalıştır: bash deploy/setup.sh" "If it did not arrive, turn on the ntfy notifications in the phone settings and run: bash deploy/setup.sh"
@@ -234,14 +238,14 @@ main() {
   PROJECT="$(state_get project)"
   if [ -n "$PROJECT" ]; then export CLOUDSDK_CORE_PROJECT="$PROJECT"; fi
   step confirm confirm_plan
-  step project make_project
-  step budget make_budget
-  step server make_server
-  step firewall close_firewall
-  step install install_program
+  step project make_project "Proje açılıyor ve fatura hesabına bağlanıyor." "Creating the project and linking the billing account."
+  step budget make_budget "Bütçe uyarısı kuruluyor." "Setting the budget alert."
+  step server make_server "Sunucu açılıyor." "Creating the server."
+  step firewall close_firewall "Sunucu internete kapatılıyor." "Closing the server to the internet."
+  step install install_program "Program sunucuya kuruluyor." "Installing the program on the server."
   step phone phone_step
   step login login_step
-  step start start_service
+  step start start_service "Servis başlatılıyor ve akışa bağlanması bekleniyor." "Starting the service and waiting for the stream."
   test_notification
 }
 
