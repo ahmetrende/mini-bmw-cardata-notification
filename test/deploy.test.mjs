@@ -94,7 +94,9 @@ function healthCheck({ subscribed, after }) {
   const source = read('deploy/install.sh').match(/^wait_healthy\(\) \{\n[\s\S]*?^\}$/m)[0];
   const script = [
     'set -euo pipefail',
-    'HEALTH_WAIT_S=1',
+    // The wait is whole seconds. With 1 second, a clock that goes to the next second before the first check ends the
+    // wait without a check. So the case that must find the line gets 5 seconds. It returns at the first check.
+    `HEALTH_WAIT_S=${subscribed ? 5 : 1}`,
     'sleep() { :; }',
     `journalctl() { ${subscribed ? 'echo "Subscribed: qos0";' : ''} seq 1 ${after}; }`,
     source,
