@@ -103,3 +103,105 @@ test('setup random: random_hex gives 2 characters for each byte, and a new value
   assert.notEqual(first, second);
   assert.match(short, /^[0-9a-f]{6}$/);
 });
+
+const FAKE = `
+CALLS="$(mktemp)"
+BILLING_LIST="\${BILLING_LIST-0X0X0X-111111-222222}"
+gcloud() {
+  echo "$*" >>"$CALLS"
+  case "$*" in
+    "config get-value account"*) echo "\${ACCOUNT-person@example.com}" ;;
+    "billing accounts list"*) printf '%s' "$BILLING_LIST" ;;
+    "billing accounts describe"*) echo "\${CURRENCY-TRY}" ;;
+    "projects describe"*|"compute instances describe"*) [ "\${HAVE-0}" = 1 ] ;;
+    "compute firewall-rules describe allow-ssh-from-iap"*) return 1 ;;
+    "compute firewall-rules describe"*) return 0 ;;
+    "compute ssh"*) [ "\${TUNNEL-1}" = 1 ] && echo "IAP works" ;;
+    *) return 0 ;;
+  esac
+}
+sleep() { :; }
+`;
+const calls = (run) => run.stdout.split('CALLS:\n')[1] ?? '';
+
+test('setup precheck: without gcloud login it stops with one line and creates nothing', () => {
+  const run = sh(`${FAKE}\nACCOUNT=""; LANGUAGE=en; precheck; echo after`);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /STOPPED: /);
+  assert.ok(!run.stdout.includes('after'));
+});
+
+test('setup billing: with no billing account it stops with the sign-up link, with two the person picks one', () => {
+  const none = sh(`${FAKE}\nBILLING_LIST=""; LANGUAGE=en; precheck`);
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /console\.cloud\.google\.com\/billing/);
+  const two = sh(`${FAKE}\nBILLING_LIST=$'AAAAAA-111111-222222\\nBBBBBB-333333-444444'; LANGUAGE=en; precheck; echo "B=$BILLING"`, { input: '2\n' });
+  assert.match(two.stdout, /B=BBBBBB-333333-444444/);
+});
+
+test('setup confirmation: without the word nothing is created', () => {
+  const run = sh(`${FAKE}\nLANGUAGE=en; confirm_plan; echo after`, { input: 'no\n' });
+  assert.equal(run.status, 1);
+  assert.ok(!run.stdout.includes('after'));
+  assert.equal(sh(`${FAKE}\nLANGUAGE=en; confirm_plan; echo after`, { input: 'yes\n' }).status, 0);
+});
+
+test('setup firewall: the public rules are deleted only after the tunnel works', () => {
+  const ok = sh(`${FAKE}\nLANGUAGE=en; close_firewall; echo CALLS:; cat "$CALLS"`);
+  assert.match(calls(ok), /firewall-rules create allow-ssh-from-iap[^\n]*35\.235\.240\.0\/20/);
+  assert.match(calls(ok), /firewall-rules delete default-allow-ssh/);
+  const bad = sh(`${FAKE}\nTUNNEL=0; LANGUAGE=en; (close_firewall) || true; echo CALLS:; cat "$CALLS"`);
+  assert.doesNotMatch(calls(bad), /firewall-rules delete/);
+  assert.match(calls(bad), /compute ssh/, 'the tunnel was tried');
+  assert.match(bad.stderr, /No firewall rule was deleted/);
+});
+
+test('setup resume: a second run creates no second project and no second server', () => {
+  const run = sh(`${FAKE}\nLANGUAGE=en; BILLING=0X0X0X-111111-222222
+step project make_project; step server make_server
+HAVE=1; step project make_project; step server make_server
+state_set done_project 0; state_set done_server 0; step project make_project; step server make_server
+echo CALLS:; cat "$CALLS"`);
+  assert.equal(calls(run).match(/projects create/g).length, 1);
+  assert.equal(calls(run).match(/compute instances create/g).length, 1);
+  assert.match(run.state, /^project=cardata-notify-[0-9a-f]{6}$/m);
+});
+
+test('setup resume: the project name is in the state file before the project is created', () => {
+  const run = sh(`${FAKE}\nLANGUAGE=en; BILLING=0X0X0X-111111-222222; gcloud() { return 1; }; make_project`);
+  assert.notEqual(run.status, 0);
+  assert.match(run.state, /^project=cardata-notify-[0-9a-f]{6}$/m);
+});
+
+test('setup: a failed gcloud command prints how to continue, and the done steps stay done', () => {
+  const run = sh(`${FAKE}
+gcloud() {
+  case "$*" in
+    "config get-value account"*) echo person@example.com ;;
+    "billing accounts list"*) echo 0X0X0X-111111-222222 ;;
+    "billing accounts describe"*) echo TRY ;;
+    "compute instances create"*) echo "quota error" >&2; return 1 ;;
+    *describe*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+main`, { input: `en\n${ID}\n\nyes\n` });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /quota error[\s\S]*STOPPED: a command failed[\s\S]*bash deploy\/setup\.sh/);
+  assert.match(run.state, /^done_project=1$/m);
+  assert.doesNotMatch(run.state, /^done_server=1$/m);
+});
+
+test('setup project: when the system gives no random value, no project is created', () => {
+  const run = sh(`${FAKE}\nrandom_hex() { return 1; }; LANGUAGE=en; BILLING=0X0X0X-111111-222222; (make_project) || true; echo CALLS:; cat "$CALLS"`);
+  assert.match(run.stderr, /STOPPED: /);
+  assert.doesNotMatch(calls(run), /projects create/);
+  assert.doesNotMatch(run.state, /^project=/m);
+});
+
+test('setup precheck: without the gcloud tool it stops with one line', () => {
+  const run = sh(`${FAKE}\nhave() { return 1; }; LANGUAGE=en; precheck; echo after`);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /^STOPPED: gcloud was not found[^\n]*\n[^\n]*bash deploy\/setup\.sh\n$/);
+  assert.ok(!run.stdout.includes('after'));
+});

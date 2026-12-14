@@ -81,10 +81,107 @@ ask_inputs() {
   fi
 }
 
+have() { command -v "$1" >/dev/null 2>&1; }
+
+precheck() {
+  have gcloud || fail "gcloud bulunamadı. Bu komutu Google Cloud Shell'de çalıştır." "gcloud was not found. Run this command in Google Cloud Shell."
+  [ -n "$(gcloud config get-value account 2>/dev/null)" ] || fail "Google hesabı görünmüyor. Cloud Shell'de Authorize düğmesine bas." "No Google account. Press Authorize in Cloud Shell."
+  BILLING="$(state_get billing)"
+  [ -n "$BILLING" ] && return 0
+  local list count
+  list="$(gcloud billing accounts list --filter=open=true --format='value(name.basename())' 2>/dev/null || true)"
+  count="$(printf '%s' "$list" | grep -c . || true)"
+  if [ "$count" = 0 ]; then
+    fail "Fatura hesabı yok. Önce kartını gir: https://console.cloud.google.com/billing" "No billing account. Enter your card first: https://console.cloud.google.com/billing"
+  elif [ "$count" = 1 ]; then
+    BILLING="$list"
+  else
+    printf '%s\n' "$list" | nl -w1 -s') '
+    local pick
+    pick="$(ask "$(m "Hangi fatura hesabı? Numarasını yaz:" "Which billing account? Type its number:")")"
+    BILLING="$(printf '%s\n' "$list" | sed -n "${pick//[^0-9]/}p")"
+    [ -n "$BILLING" ] || fail "Geçerli bir numara yazmadın." "That was not a valid number."
+  fi
+  state_set billing "$BILLING"
+}
+
+confirm_plan() {
+  m "Script şunları açacak: 1 proje, 1 bütçe uyarısı, 1 sunucu (e2-micro, us-central1, 30 GB standart disk)." "The script will create: 1 project, 1 budget alert, 1 server (e2-micro, us-central1, 30 GB standard disk)."
+  m "Bunlar Google'ın ücretsiz sınırları içinde. Sınırı aşan kullanım ücretlidir: https://cloud.google.com/free" "These are in the free limits of Google. Use above the limits costs money: https://cloud.google.com/free"
+  if [ "$DRY_RUN" = 1 ]; then return 0; fi
+  local word answer
+  word="$(m evet yes)"
+  answer="$(ask "$(m "Devam etmek için evet yaz:" "Type yes to continue:")")"
+  [ "$answer" = "$word" ] || fail "Onay gelmedi. Hiçbir şey açılmadı." "No confirmation. Nothing was created."
+}
+
+make_project() {
+  # Save the name first. If the session ends during the create, the next run uses the same name.
+  if [ -z "$PROJECT" ]; then
+    PROJECT="cardata-notify-$(random_hex 3)"
+    [[ "$PROJECT" =~ ^cardata-notify-[0-9a-f]{6}$ ]] || fail "Rastgele proje adı üretilemedi." "The script could not make a random project name."
+    state_set project "$PROJECT"
+  fi
+  exists gcloud projects describe "$PROJECT" || run gcloud projects create "$PROJECT" --name=cardata-notification
+  export CLOUDSDK_CORE_PROJECT="$PROJECT"
+  run gcloud billing projects link "$PROJECT" --billing-account="$BILLING"
+  run gcloud config set project "$PROJECT"
+  run gcloud services enable compute.googleapis.com billingbudgets.googleapis.com iap.googleapis.com
+}
+
+make_budget() {
+  local currency amount
+  currency="$(gcloud billing accounts describe "$BILLING" --format='value(currencyCode)' 2>/dev/null || true)"
+  amount="$(budget_amount "$currency")"
+  if [ -z "$amount" ]; then amount="$(ask "$(m "Bütçe uyarısı tutarı ($currency), yaklaşık 1 USD karşılığı:" "Budget alert amount ($currency), about 1 USD:")")"; amount="${amount//[^0-9]/}"; fi
+  [ -n "$amount" ] || fail "Tutar bir sayı olmalı." "The amount must be a number."
+  run gcloud billing budgets create --billing-account="$BILLING" --display-name="cardata alert" --budget-amount="${amount}${currency}" \
+    --filter-projects="projects/$PROJECT" --threshold-rule=percent=0.5 --threshold-rule=percent=1.0
+}
+
+make_server() {
+  exists gcloud compute instances describe "$SERVER" --zone="$ZONE" && return 0
+  run gcloud compute instances create "$SERVER" --zone="$ZONE" --machine-type=e2-micro \
+    --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=30GB --boot-disk-type=pd-standard
+}
+
+# True when a command on the server answers through the IAP tunnel. A new server needs some time: 8 tries, 15 seconds apart.
+tunnel_works() {
+  [ "$DRY_RUN" = 1 ] && return 0
+  local try out
+  for try in 1 2 3 4 5 6 7 8; do
+    out="$(gcloud compute ssh "$SERVER" --zone="$ZONE" --tunnel-through-iap --quiet --command='echo IAP works' 2>/dev/null || true)"
+    case "$out" in *"IAP works"*) return 0 ;; esac
+    sleep 15
+  done
+  return 1
+}
+
+close_firewall() {
+  exists gcloud compute firewall-rules describe allow-ssh-from-iap || run gcloud compute firewall-rules create allow-ssh-from-iap \
+    --network=default --direction=INGRESS --action=ALLOW --rules=tcp:22 --source-ranges=35.235.240.0/20
+  tunnel_works || fail "IAP tüneli çalışmadı. Hiçbir güvenlik duvarı kuralı silinmedi." "The IAP tunnel did not work. No firewall rule was deleted."
+  local rule
+  for rule in default-allow-ssh default-allow-rdp default-allow-icmp; do
+    if [ "$DRY_RUN" = 1 ] || exists gcloud compute firewall-rules describe "$rule"; then run gcloud compute firewall-rules delete "$rule" --quiet; fi
+  done
+}
+
 main() {
   if [ "${1:-}" = "--dry-run" ]; then DRY_RUN=1; fi
+  set -E
+  trap 'm "DURDU: bir komut hata verdi. Hata satırı yukarıda." "STOPPED: a command failed. The error line is above." >&2; m "Devam etmek için aynı komutu yeniden çalıştır: bash deploy/setup.sh" "To continue, run the same command again: bash deploy/setup.sh" >&2' ERR
   ask_language
+  precheck
   ask_inputs
+  # After a stop, the project name comes from the state file. gcloud reads the project from this variable.
+  PROJECT="$(state_get project)"
+  if [ -n "$PROJECT" ]; then export CLOUDSDK_CORE_PROJECT="$PROJECT"; fi
+  step confirm confirm_plan
+  step project make_project
+  step budget make_budget
+  step server make_server
+  step firewall close_firewall
 }
 
 if [ "${MINI_WATCH_SETUP_TEST:-0}" != 1 ]; then main "$@"; fi
