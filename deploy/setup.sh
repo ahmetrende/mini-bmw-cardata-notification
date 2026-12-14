@@ -12,6 +12,8 @@ STATE="${MINI_WATCH_SETUP_STATE:-$HOME/.mini-watch-setup}"
 ZONE=us-central1-a
 SERVER=cardata-server
 REPO_URL=https://github.com/ahmetrende/mini-bmw-cardata-notification.git
+# The branch that the server installs. Only a test of the script before a merge needs another branch.
+BRANCH="${MINI_WATCH_SETUP_BRANCH:-main}"
 DRY_RUN=0
 LANGUAGE=tr
 CLIENT_ID="" TIMEZONE="" TOPIC="" PROJECT="" BILLING=""
@@ -24,7 +26,15 @@ fail() {
 }
 run() { if [ "$DRY_RUN" = 1 ]; then printf 'DRY-RUN: %s\n' "$*"; else "$@"; fi; }
 exists() { [ "$DRY_RUN" = 1 ] && return 1; "$@" >/dev/null 2>&1; }
-ask() { local answer=""; read -r -p "$1 " answer || true; printf '%s' "$answer"; }
+# Reads one line from the person into ANSWER. Do not call it in $( ): at the end of the input it must stop the
+# whole script. A last line without a line end is still an answer.
+ANSWER=""
+ask() {
+  ANSWER=""
+  if ! read -r -p "$1 " ANSWER && [ -z "$ANSWER" ]; then
+    fail "Cevabın okunamadı. Script'i bir terminalde çalıştır." "The script could not read your answer. Run it in a terminal."
+  fi
+}
 
 # The state file has one key=value on each line. Only this script writes it.
 state_get() { if [ -f "$STATE" ]; then sed -n "s/^$1=//p" "$STATE" | tail -n 1; fi; }
@@ -48,18 +58,20 @@ budget_amount() { case "$1" in TRY) echo 45 ;; USD | EUR | GBP) echo 1 ;; *) ech
 ask_client_id() {
   CLIENT_ID="$(state_get client_id)"
   while ! valid_client_id "$CLIENT_ID"; do
-    CLIENT_ID="$(clean_id "$(ask "$(m "Portaldaki Client ID'yi yapıştır ve Enter'a bas:" "Paste the Client ID from the portal and press Enter:")")")"
+    ask "$(m "Portaldaki Client ID'yi yapıştır ve Enter'a bas:" "Paste the Client ID from the portal and press Enter:")"
+    CLIENT_ID="$(clean_id "$ANSWER")"
     valid_client_id "$CLIENT_ID" || m "Bu bir Client ID değil. 36 karakterdir ve 4 tire içerir. Örnek: 1a2b3c4d-1111-2222-3333-444455556666" "This is not a Client ID. It has 36 characters and 4 hyphens. Example: 1a2b3c4d-1111-2222-3333-444455556666"
   done
   state_set client_id "$CLIENT_ID"
 }
 
 ask_language() {
-  LANGUAGE="$(state_get language)"
-  if [ "$LANGUAGE" != tr ] && [ "$LANGUAGE" != en ]; then
-    case "$(ask 'Dil / Language: tr, en [tr]:')" in en | EN) LANGUAGE=en ;; *) LANGUAGE=tr ;; esac
-    state_set language "$LANGUAGE"
-  fi
+  local saved
+  saved="$(state_get language)"
+  if [ "$saved" = tr ] || [ "$saved" = en ]; then LANGUAGE="$saved"; return 0; fi
+  ask 'Dil / Language: tr, en [tr]:'
+  case "$ANSWER" in en | EN) LANGUAGE=en ;; *) LANGUAGE=tr ;; esac
+  state_set language "$LANGUAGE"
 }
 
 ask_inputs() {
@@ -68,7 +80,8 @@ ask_inputs() {
   if [ -z "$TIMEZONE" ]; then
     local default=UTC
     [ "$LANGUAGE" = tr ] && default=Europe/Istanbul
-    TIMEZONE="$(ask "$(m "Saat dilimi [$default]:" "Time zone [$default]:")")"
+    ask "$(m "Saat dilimi [$default]:" "Time zone [$default]:")"
+    TIMEZONE="$ANSWER"
     [[ "$TIMEZONE" =~ ^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$ ]] || TIMEZONE="$default"
     state_set timezone "$TIMEZONE"
   fi
@@ -98,7 +111,8 @@ precheck() {
   else
     printf '%s\n' "$list" | nl -w1 -s') '
     local pick
-    pick="$(ask "$(m "Hangi fatura hesabı? Numarasını yaz:" "Which billing account? Type its number:")")"
+    ask "$(m "Hangi fatura hesabı? Numarasını yaz:" "Which billing account? Type its number:")"
+    pick="$ANSWER"
     BILLING="$(printf '%s\n' "$list" | sed -n "${pick//[^0-9]/}p")"
     [ -n "$BILLING" ] || fail "Geçerli bir numara yazmadın." "That was not a valid number."
   fi
@@ -111,7 +125,8 @@ confirm_plan() {
   if [ "$DRY_RUN" = 1 ]; then return 0; fi
   local word answer
   word="$(m evet yes)"
-  answer="$(ask "$(m "Devam etmek için evet yaz:" "Type yes to continue:")")"
+  ask "$(m "Devam etmek için evet yaz:" "Type yes to continue:")"
+  answer="$ANSWER"
   [ "$answer" = "$word" ] || fail "Onay gelmedi. Hiçbir şey açılmadı." "No confirmation. Nothing was created."
 }
 
@@ -133,7 +148,10 @@ make_budget() {
   local currency amount
   currency="$(gcloud billing accounts describe "$BILLING" --format='value(currencyCode)' 2>/dev/null || true)"
   amount="$(budget_amount "$currency")"
-  if [ -z "$amount" ]; then amount="$(ask "$(m "Bütçe uyarısı tutarı ($currency), yaklaşık 1 USD karşılığı:" "Budget alert amount ($currency), about 1 USD:")")"; amount="${amount//[^0-9]/}"; fi
+  if [ -z "$amount" ]; then
+    ask "$(m "Bütçe uyarısı tutarı ($currency), yaklaşık 1 USD karşılığı:" "Budget alert amount ($currency), about 1 USD:")"
+    amount="${ANSWER//[^0-9]/}"
+  fi
   [ -n "$amount" ] || fail "Tutar bir sayı olmalı." "The amount must be a number."
   run gcloud billing budgets create --billing-account="$BILLING" --display-name="cardata alert" --budget-amount="${amount}${currency}" \
     --filter-projects="projects/$PROJECT" --threshold-rule=percent=0.5 --threshold-rule=percent=1.0
@@ -167,6 +185,44 @@ close_firewall() {
   done
 }
 
+on_server() { run gcloud compute ssh "$SERVER" --zone="$ZONE" --tunnel-through-iap --quiet --command="$1"; }
+
+install_program() {
+  [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || fail "Branch adı geçerli değil." "The branch name is not valid."
+  on_server "sudo apt-get update -qq && sudo apt-get install -y -qq git"
+  on_server "test -d mini-bmw-cardata-notification || git clone -q --branch $BRANCH $REPO_URL"
+  on_server "cd mini-bmw-cardata-notification && git pull -q --ff-only && sudo bash deploy/install.sh"
+  on_server "sudo timedatectl set-timezone $TIMEZONE"
+  on_server "cd mini-bmw-cardata-notification && sudo env MINI_WATCH_DATA=/var/lib/mini-watch /usr/local/bin/node deploy/write-config.mjs $CLIENT_ID $TOPIC $LANGUAGE $TIMEZONE"
+}
+
+phone_step() {
+  m "Telefonunda ntfy uygulamasını aç. + düğmesine bas. Şu konu adını yaz ve Subscribe'a bas:" "Open the ntfy app on your phone. Press +. Type this topic name and press Subscribe:"
+  printf '\n    %s\n\n' "$TOPIC"
+  ask "$(m "Abone olunca Enter'a bas:" "Press Enter after you subscribed:")"
+}
+
+login_step() {
+  m "Şimdi araç hesabınla giriş var. Önce portaldaki iki anahtarın açık olduğunu kontrol et." "Now you log in to the car account. First check that the two switches in the portal are on."
+  m "Aşağıda USER_CODE ve VERIFICATION_URI satırları çıkacak. Adresi tarayıcıda aç ve MINI ID'nle giriş yap. Kod alanı boşsa USER_CODE değerini yaz. Sonra onayla." "The lines USER_CODE and VERIFICATION_URI will show below. Open the address in the browser and log in with your MINI ID. If the code field is empty, type the USER_CODE value. Then approve."
+  on_server "sudo mini-watch login" \
+    || fail "Giriş tamamlanmadı. Kod 5 dakika geçerlidir." "The login did not finish. The code is valid for 5 minutes."
+}
+
+start_service() {
+  on_server "sudo systemctl enable --now mini-watch"
+  on_server "for i in \$(seq 1 40); do sudo journalctl -u mini-watch --since=-5min -o cat --no-pager | grep 'Subscribed: ' >/dev/null && exit 0; sleep 3; done; exit 1" \
+    || fail "Servis akışa bağlanmadı. Portalda iki anahtarın açık olduğunu kontrol et." "The service did not connect to the stream. Check that the two switches in the portal are on."
+  on_server "sudo mini-watch doctor"
+}
+
+# Not a step: it runs at each start of the script. So the person can try again after a change on the phone.
+test_notification() {
+  on_server "sudo mini-watch ntfy-test"
+  m "Telefonuna bir deneme bildirimi gitti. Geldiyse kurulum bitti." "A test notification went to your phone. If it arrived, the setup is done."
+  m "Gelmediyse telefon ayarlarında ntfy bildirimlerini aç ve şunu çalıştır: bash deploy/setup.sh" "If it did not arrive, turn on the ntfy notifications in the phone settings and run: bash deploy/setup.sh"
+}
+
 main() {
   if [ "${1:-}" = "--dry-run" ]; then DRY_RUN=1; fi
   set -E
@@ -182,6 +238,11 @@ main() {
   step budget make_budget
   step server make_server
   step firewall close_firewall
+  step install install_program
+  step phone phone_step
+  step login login_step
+  step start start_service
+  test_notification
 }
 
 if [ "${MINI_WATCH_SETUP_TEST:-0}" != 1 ]; then main "$@"; fi

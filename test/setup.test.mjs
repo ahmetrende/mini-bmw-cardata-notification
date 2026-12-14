@@ -205,3 +205,58 @@ test('setup precheck: without the gcloud tool it stops with one line', () => {
   assert.match(run.stderr, /^STOPPED: gcloud was not found[^\n]*\n[^\n]*bash deploy\/setup\.sh\n$/);
   assert.ok(!run.stdout.includes('after'));
 });
+
+test('setup install: the server gets git, the repo, install.sh and the 4 values through the helper', () => {
+  const run = sh(`${FAKE}\nLANGUAGE=tr; CLIENT_ID=${ID}; TOPIC=${TOPIC}; TIMEZONE=Europe/Istanbul; install_program; echo CALLS:; cat "$CALLS"`);
+  const text = calls(run);
+  assert.match(text, /sudo bash deploy\/install\.sh/);
+  assert.match(text, new RegExp(`write-config\\.mjs ${ID} ${TOPIC} tr Europe/Istanbul`));
+  assert.match(text, /timedatectl set-timezone Europe\/Istanbul/);
+  assert.ok(text.split('\n').filter(Boolean).every((line) => line.includes('--tunnel-through-iap')), 'each ssh uses the tunnel');
+});
+
+test('setup dry run: the whole script prints commands and writes no state', () => {
+  const run = sh(`${FAKE}\nmain --dry-run`, { input: `en\n${ID}\n\n\n\n` });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /DRY-RUN: gcloud projects create cardata-notify-/);
+  assert.match(run.stdout, /DRY-RUN: gcloud compute instances create cardata-server/);
+  assert.match(run.stdout, /DRY-RUN: gcloud compute firewall-rules delete default-allow-ssh --quiet/);
+  assert.match(run.stdout, /DRY-RUN: gcloud compute ssh cardata-server [^\n]*sudo bash deploy\/install\.sh/);
+  assert.match(run.stdout, /DRY-RUN: gcloud compute ssh cardata-server [^\n]*sudo mini-watch login/);
+  assert.match(run.stdout, /DRY-RUN: gcloud compute ssh cardata-server [^\n]*sudo mini-watch ntfy-test/);
+  assert.equal(run.state, '');
+});
+
+test('setup: each Turkish message has an English message, and no step asks for a password or a card', () => {
+  const source = readFileSync(setup, 'utf8');
+  for (const line of source.split('\n').filter((text) => /^\s*(m|fail) "/.test(text))) assert.match(line, /^\s*(m|fail) "[^"]+" "[^"]+"/, line);
+  assert.doesNotMatch(source, /read -s/, 'no hidden input');
+  for (const line of source.split('\n').filter((text) => /\bask "/.test(text))) assert.doesNotMatch(line, /password|parola|şifre|card|kart|code|kod/i, line);
+});
+
+test('setup install: the server clones the main branch, or the branch of MINI_WATCH_SETUP_BRANCH', () => {
+  const code = `${FAKE}\nLANGUAGE=tr; CLIENT_ID=${ID}; TOPIC=${TOPIC}; TIMEZONE=Europe/Istanbul; install_program; echo CALLS:; cat "$CALLS"`;
+  assert.match(calls(sh(code)), /git clone -q --branch main https:\/\/github\.com\/ahmetrende\/mini-bmw-cardata-notification\.git/);
+  assert.match(calls(sh(code, { env: { MINI_WATCH_SETUP_BRANCH: 'setup-script' } })), /git clone -q --branch setup-script https:/);
+  const bad = sh(code, { env: { MINI_WATCH_SETUP_BRANCH: 'x; rm -rf y' } });
+  assert.equal(bad.status, 1);
+  assert.doesNotMatch(bad.stdout, /git clone/);
+});
+
+test('setup input: when the input ends, the script stops and does not ask again without end', () => {
+  const run = sh('LANGUAGE=en; ask_client_id; echo after', { input: '' });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /^STOPPED: The script could not read your answer/);
+  assert.ok(!run.stdout.includes('after'));
+});
+
+test('setup input: a last line without a line end is still an answer', () => {
+  const run = sh('LANGUAGE=en; ask_client_id; echo "ID=$CLIENT_ID"', { input: ID });
+  assert.match(run.stdout, new RegExp(`ID=${ID}`));
+});
+
+test('setup input: before the person chose a language, a stop message is in Turkish (the default)', () => {
+  const run = sh('ask_language', { input: '' });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /^DURDU: /);
+});
