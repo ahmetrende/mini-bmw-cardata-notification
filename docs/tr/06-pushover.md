@@ -179,9 +179,9 @@ Varsayılan olarak Pushover uygulaması her bildirimde kendi varsayılan sesini 
 |---|---|
 | `Notification accepted by Pushover: ... (request <id>, HTTP 200)` | Pushover bildirimi kabul etti. Bu bir teslim onayı değil. |
 | `Notification not confirmed by Pushover: ...` | Pushover HTTP 2xx ile yanıt verdi ama yanıtta istek kimliği yok. Program bildirimi gönderilmiş saymaz. ntfy'de olduğu gibi daha sonra yeniden dener. `both` seçiliyken yalnız ntfy de başarısız olduysa yeniden dener. |
-| `Notification failed: HTTP 400` veya `HTTP 401` | Pushover mesajı reddetti. Bir anahtar hatalı olabilir. `sudo mini-watch doctor` komutunu çalıştır. |
-| `Notification failed: HTTP 429` | Pushover mesajı reddetti. Olası bir sebep, Pushover'ın bir sınırı. Program daha sonra yeniden dener. |
-| `Notification failed: HTTP 307, a redirect. ...` | Pushover bir yönlendirmeyle (redirect) yanıt verdi. İstekte token var. Bu yüzden program yönlendirmeyi izlemez. Daha sonra yeniden dener. |
+| `Notification failed: HTTP 400 from Pushover` veya `HTTP 401 from Pushover` | Pushover mesajı reddetti. Bir anahtar hatalı olabilir. `sudo mini-watch doctor` komutunu çalıştır. `both` seçiliyken Pushover sözcüğü olmayan bir satır (örneğin `Notification failed: HTTP 503`) ntfy'den gelir. |
+| `Notification failed: HTTP 429 from Pushover` | Pushover mesajı reddetti. Olası bir sebep, Pushover'ın bir sınırı. Program daha sonra yeniden dener. |
+| `Notification failed: HTTP 307 from Pushover, a redirect. ...` | Pushover bir yönlendirmeyle (redirect) yanıt verdi. İstekte token var. Bu yüzden program yönlendirmeyi izlemez. Daha sonra yeniden dener. |
 | `Notification failed: no answer from Pushover (...)` veya `Notification failed: no answer from Pushover in 15 seconds` | Sunucu Pushover'a ulaşamadı ya da Pushover zamanında yanıt vermedi. Parantez içindeki metin hata kodu. Program daha sonra yeniden dener. |
 | `Set "pushover_token" ...` veya `"pushover_user" must have 30 letters and digits ...` | Program başlamadı. `config.json` içindeki bir anahtar eksik ya da hatalı. Metin değeri göstermez. |
 | `"notify_service" must be "off", "ntfy", "pushover" or "both" ...` | Program başlamadı. `config.json` içindeki değeri düzelt. |

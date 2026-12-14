@@ -238,7 +238,7 @@ for (const status of [400, 401, 403, 429, 500, 503]) {
     const body = JSON.stringify({ status: 0, errors: [`token ${TOKEN} user ${USER} is invalid`], request: REQUEST });
     const { result, lines } = await withFetch(reply(body, status), () => pushover(pushCfg, 't', 'm'));
     assert.equal(result, false);
-    assert.deepEqual(lines, [`Notification failed: HTTP ${status}`]);
+    assert.deepEqual(lines, [`Notification failed: HTTP ${status} from Pushover`]);
   });
 }
 
@@ -308,7 +308,7 @@ test('pushover: a redirect is not followed, it fails with a fixed text and a ret
     assert.equal(result, false, String(status));
     assert.equal(requests.length, 1, 'one request only');
     assert.equal(requests[0].options.redirect, 'manual', 'fetch must not follow the redirect');
-    assert.deepEqual(lines, [`Notification failed: HTTP ${status}, a redirect. The program does not follow it.`]);
+    assert.deepEqual(lines, [`Notification failed: HTTP ${status} from Pushover, a redirect. The program does not follow it.`]);
     assertNoSecret(lines.join('\n'), String(status));
     assert.ok(!lines.join('\n').includes('evil'));
   }
@@ -587,7 +587,7 @@ test('watcher: with "pushover" a full day goes through Pushover only and retries
   for (const call of calls) assert.deepEqual(call.keys, ['token', 'user', 'title', 'message', 'priority']);
   assert.equal(watcher.alerted, false);
   assert.equal(watcher.notifyFailures, 0);
-  assert.ok(lines.includes('Notification failed: HTTP 500'));
+  assert.ok(lines.includes('Notification failed: HTTP 500 from Pushover'));
   assert.ok(lines.includes('Notification not confirmed by Pushover: HTTP 200, the answer has no request id'));
   assert.equal(lines.filter((text) => text.startsWith('Notification accepted by Pushover: ')).length, 4);
   assertNoSecret(lines.join('\n'));
@@ -603,8 +603,8 @@ test('watcher: Pushover and ntfy send the same texts at the same times', async (
     viaNtfy.calls.map(({ at, title, message, priority, tags }) => [at, pushoverTitle(title, tags.join(',')), message, ntfyPriority[priority]]),
   );
   assert.deepEqual(viaPushover.watcher.snapshot(), viaNtfy.watcher.snapshot());
-  // The log lines that do not name the service are the same.
-  const neutral = (lines) => lines.filter((text) => !/^Notification (accepted|not confirmed)/.test(text));
+  // The log lines are the same, except the lines that name the service. "HTTP 500 from Pushover" is "HTTP 500" with ntfy.
+  const neutral = (lines) => lines.filter((text) => !/^Notification (accepted|not confirmed)/.test(text)).map((text) => text.replace(' from Pushover', ''));
   assert.deepEqual(neutral(viaPushover.lines), neutral(viaNtfy.lines));
 });
 
@@ -734,7 +734,7 @@ test('pushover-test: a refused or failed message gives exit code 1 and a clear r
   await withProgram(({ run, writeConfig }) => {
     writeConfig({ ntfy_topic: TOPIC, pushover_token: TOKEN, pushover_user: USER });
     for (const [plan, line] of [
-      [{ 'api.pushover.net': [{ status: 400, body: { user: 'invalid', status: 0, errors: [`user ${USER} is invalid`] } }] }, 'Notification failed: HTTP 400'],
+      [{ 'api.pushover.net': [{ status: 400, body: { user: 'invalid', status: 0, errors: [`user ${USER} is invalid`] } }] }, 'Notification failed: HTTP 400 from Pushover'],
       [{ 'api.pushover.net': [{ status: 200, body: {} }] }, 'Notification not confirmed by Pushover: HTTP 200, the answer has no request id'],
       [{}, 'Notification failed: no answer from Pushover (ENOTFOUND)'],
     ]) {
@@ -1035,6 +1035,18 @@ test('checkConfig: "both" checks the Pushover keys like "pushover" does, "off" d
   });
 });
 
+test('notify: with "both" an HTTP error of Pushover names Pushover, and the line of ntfy has no service name', async () => {
+  const answer = byService(
+    () => new Response('error', { status: 503 }),
+    () => new Response('{}', { status: 400 }),
+  );
+  const { result, lines } = await withFetch(answer, () => notify(bothCfg, 't', 'm', 'high', 'warning', 'open'));
+  assert.equal(result, false, 'both services failed');
+  assert.equal(lines.filter((line) => line === 'Notification failed: HTTP 503').length, 1, lines.join('\n'));
+  assert.equal(lines.filter((line) => line === 'Notification failed: HTTP 400 from Pushover').length, 1, lines.join('\n'));
+  assertNoSecret(lines.join('\n'), 'both failed');
+});
+
 test('watcher: with "both" one failed service does not repeat the notification, two failed services do', async () => {
   let clock = 1000;
   const watcher = new Watcher({ ...bothCfg, timezone: 'UTC', alert_after_min: 0 }, { clock: () => clock, random: () => 0.5 });
@@ -1221,7 +1233,7 @@ test('sounds: another 4xx answer (no word "sound") is a failure with one request
     const { result, requests, lines } = await withFetch(reply(body, status), () => pushover(echoCfg, 't', 'm', 'high', 'warning', 'echo'));
     assert.equal(result, false, `${status}`);
     assert.equal(requests.length, 1, `${status}: no second request`);
-    assert.deepEqual(lines, [`Notification failed: HTTP ${status}`]);
+    assert.deepEqual(lines, [`Notification failed: HTTP ${status} from Pushover`]);
   }
 });
 
@@ -1238,7 +1250,7 @@ test('sounds: a 4xx answer that names the sound and also another field or error 
     const { result, requests, lines } = await withFetch(reply(body, 400), () => pushover(echoCfg, 't', 'm', 'high', 'warning', 'echo'));
     assert.equal(result, false, body);
     assert.equal(requests.length, 1, `no second request: ${body}`);
-    assert.deepEqual(lines, ['Notification failed: HTTP 400'], body);
+    assert.deepEqual(lines, ['Notification failed: HTTP 400 from Pushover'], body);
   }
 });
 
@@ -1256,7 +1268,7 @@ test('sounds: a refused answer that is larger than the limit is a failure with o
   const { result, requests, lines } = await withFetch(reply(`{"sound":"invalid"}${' '.repeat(70 * 1024)}`, 400), () => pushover(echoCfg, 't', 'm', 'high', 'warning', 'echo'));
   assert.equal(result, false);
   assert.equal(requests.length, 1);
-  assert.deepEqual(lines, ['Notification failed: HTTP 400']);
+  assert.deepEqual(lines, ['Notification failed: HTTP 400 from Pushover']);
 });
 
 test('sounds: HTTP 429, a redirect and an HTTP 5xx answer are no sound problem: one request, a retry later', async () => {
@@ -1265,7 +1277,7 @@ test('sounds: HTTP 429, a redirect and an HTTP 5xx answer are no sound problem: 
     assert.equal(result, false, `${status}`);
     assert.equal(requests.length, 1, `${status}`);
     assert.equal(lines.length, 1);
-    assert.match(lines[0], new RegExp(`^Notification failed: HTTP ${status}`));
+    assert.match(lines[0], new RegExp(`^Notification failed: HTTP ${status} from Pushover`));
   }
 });
 
@@ -1277,14 +1289,14 @@ test('sounds: the sound is refused and the second request fails too: a failure, 
   );
   assert.equal(result, false);
   assert.equal(requests.length, 2);
-  assert.deepEqual(lines, ['Pushover did not accept the sound "echo". The program sends this notification with the default sound.', 'Notification failed: HTTP 400']);
+  assert.deepEqual(lines, ['Pushover did not accept the sound "echo". The program sends this notification with the default sound.', 'Notification failed: HTTP 400 from Pushover']);
 });
 
 test('sounds: without a sound a 4xx answer does the same as before (one request)', async () => {
   const { result, requests, lines } = await withFetch(reply(SOUND_REFUSED, 400), () => pushover(pushCfg, 't', 'm', 'high', 'warning'));
   assert.equal(result, false);
   assert.equal(requests.length, 1);
-  assert.deepEqual(lines, ['Notification failed: HTTP 400']);
+  assert.deepEqual(lines, ['Notification failed: HTTP 400 from Pushover']);
 });
 
 test('soundFor: the sound of a kind, or an empty text', () => {

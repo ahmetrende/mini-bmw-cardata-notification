@@ -49,7 +49,7 @@ Log satırları her zaman İngilizce yazılır. Yalnızca bildirim metni `langua
 | `Reconnecting in 5 seconds.` | Bağlantı kapandı, program yeniden bağlanıyor. Token yenilemesinden sonra bu satırı her saat görürsün. |
 | `MQTT error: Keepalive timeout` | Ağ kesintisi. Arada bir olması normal. Sık oluyorsa ağı kontrol et. |
 | `Could not refresh the token ...` | Yeniden giriş yapman gerekiyor. Aşağıya bak. |
-| `Notification failed: ...` | ntfy'ye ulaşılamadı ya da ntfy bir HTTP hatasıyla yanıt verdi. İlk yeniden deneme yaklaşık 30 saniye sonra gelir. Temel bekleme her hatada iki katına çıkar ve 10 dakikada durur. Program buna yüzde 20'ye kadar rastgele bir sapma ekler. Bu yüzden en uzun bekleme yaklaşık 12 dakikadır. Program her denemeden önce bildirimin hala gerekip gerekmediğini yeniden kontrol eder. Araçtan veri gelmediğini söyleyen bildirim sabit 10 dakika bekler. ntfy ile satır tekrar ediyorsa konu adını ve ağı kontrol et. Pushover'da da aynı yeniden deneme kuralları geçerli. Bir ağ hatası o zaman `Notification failed: no answer from Pushover (...)` veya `Notification failed: no answer from Pushover in 15 seconds` olarak görünür. Pushover ile satır tekrar ediyorsa anahtarları ve bağlantıyı `sudo mini-watch doctor` komutuyla kontrol et. |
+| `Notification failed: ...` | ntfy'ye ulaşılamadı ya da ntfy bir HTTP hatasıyla yanıt verdi. İlk yeniden deneme yaklaşık 30 saniye sonra gelir. Temel bekleme her hatada iki katına çıkar ve 10 dakikada durur. Program buna yüzde 20'ye kadar rastgele bir sapma ekler. Bu yüzden en uzun bekleme yaklaşık 12 dakikadır. Program her denemeden önce bildirimin hala gerekip gerekmediğini yeniden kontrol eder. Araçtan veri gelmediğini söyleyen bildirim sabit 10 dakika bekler. ntfy ile satır tekrar ediyorsa konu adını ve ağı kontrol et. Pushover'da da aynı yeniden deneme kuralları geçerli. Pushover'ın bir HTTP hatası `Notification failed: HTTP 400 from Pushover` olarak görünür. Bir ağ hatası `Notification failed: no answer from Pushover (...)` veya `Notification failed: no answer from Pushover in 15 seconds` olarak görünür. Pushover ile satır tekrar ediyorsa anahtarları ve bağlantıyı `sudo mini-watch doctor` komutuyla kontrol et. |
 | `Subscribe error: ... Reconnecting.` | Akış aboneliği reddetti. Program yeniden bağlanır. Satır tekrar ediyorsa portalda **CarData Stream** anahtarının açık olduğunu kontrol et. |
 | `The history file is full. ...` | `messages.jsonl` 100 MB'a ulaştı ve `messages.jsonl.1` oldu. Bu normal. |
 | `A stream message was skipped: ...` | Mesaj çok büyüktü (64 KB'tan fazla). Program onu kaydetmedi. |
@@ -111,6 +111,8 @@ Betik `config.json` ve `tokens.json` dosyalarına dokunmaz. En yeni 3 sürümü 
 ```bash
 sudo bash deploy/install.sh --rollback
 ```
+
+Betik servisi yeniden başlatır ve `Subscribed` satırını en çok 2 dakika bekler. Satır gelmezse hata yazar ve durur. Ayrıldığın sürüme geri dönmez. Log'a `sudo journalctl -u mini-watch -n 50` komutuyla bak.
 
 ## Yeniden giriş yap
 

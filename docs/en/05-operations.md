@@ -47,7 +47,7 @@ gcloud compute ssh cardata-server --zone=us-central1-a --tunnel-through-iap --co
 | `Reconnecting in 5 seconds.` | The connection closed. The program reconnects. You see this line each hour after a token refresh. |
 | `MQTT error: Keepalive timeout` | A network break. It is normal when rare. If it is frequent, check the network. |
 | `Could not refresh the token ...` | You must log in again. See below. |
-| `Notification failed: ...` | ntfy was not reachable, or it answered with an HTTP error. The first retry comes after about 30 seconds. The base wait doubles with each failure and stops at 10 minutes. The program adds a random change of up to 20 percent, so the longest wait is about 12 minutes. Before a retry, the program checks again if the notification is still necessary. The notification about missing car data waits a fixed 10 minutes. With ntfy, if the line repeats, check the topic name and the network. With Pushover, the same retry rules apply. A network error then shows as `Notification failed: no answer from Pushover (...)` or `Notification failed: no answer from Pushover in 15 seconds`. If the line repeats with Pushover, check the keys and the connection with `sudo mini-watch doctor`. |
+| `Notification failed: ...` | ntfy was not reachable, or it answered with an HTTP error. The first retry comes after about 30 seconds. The base wait doubles with each failure and stops at 10 minutes. The program adds a random change of up to 20 percent, so the longest wait is about 12 minutes. Before a retry, the program checks again if the notification is still necessary. The notification about missing car data waits a fixed 10 minutes. With ntfy, if the line repeats, check the topic name and the network. With Pushover, the same retry rules apply. An HTTP error of Pushover shows as `Notification failed: HTTP 400 from Pushover`. A network error shows as `Notification failed: no answer from Pushover (...)` or `Notification failed: no answer from Pushover in 15 seconds`. If the line repeats with Pushover, check the keys and the connection with `sudo mini-watch doctor`. |
 | `Subscribe error: ... Reconnecting.` | The stream refused the subscription. The program connects again. If the line repeats, make sure that **CarData Stream** is on in the portal. |
 | `The history file is full. ...` | `messages.jsonl` reached 100 MB and became `messages.jsonl.1`. This is normal. |
 | `A stream message was skipped: ...` | The message was too large (more than 64 KB). The program did not store it. |
@@ -109,6 +109,8 @@ To go back to the version before by hand:
 ```bash
 sudo bash deploy/install.sh --rollback
 ```
+
+The script restarts the service and waits up to 2 minutes for `Subscribed`. If the line does not come, it prints an error and stops. It does not switch back to the version that you left. Look at the log with `sudo journalctl -u mini-watch -n 50`.
 
 ## Log in again
 

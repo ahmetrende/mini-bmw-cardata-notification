@@ -2,7 +2,9 @@
 // The wrapper deploy/mini-watch must accept the commands of the guides.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -112,4 +114,93 @@ test('install.sh health check: it sees "Subscribed" in a short log and in a busy
 test('install.sh health check: without "Subscribed" the service is not healthy', () => {
   assert.equal(healthCheck({ subscribed: false, after: 3 }), 'unhealthy');
   assert.equal(healthCheck({ subscribed: false, after: 60000 }), 'unhealthy');
+});
+
+// ---- install.sh --rollback: the health check after the restart, and the choice of the release ----
+
+// Runs the "--rollback" block of install.sh in bash with `set -euo pipefail`. The functions and commands that touch the
+// server are fakes that print what they get. `healthy` and `previous` ('' = no release before) pick the case.
+// Returns { status, stdout, stderr }.
+function rollback({ healthy, previous }) {
+  const block = read('deploy/install.sh').match(/^if \[ "\$\{1:-\}" = "--rollback" \]; then\n[\s\S]*?^fi$/m)[0];
+  const script = [
+    'set -euo pipefail',
+    'HEALTH_WAIT_S=120',
+    'current_release() { echo /opt/mini-watch/releases/20261214-100000-bbbbbbb; }',
+    `previous_release() { echo '${previous}'; }`,
+    'switch_to() { echo "switch_to $1"; }',
+    'systemctl() { echo "systemctl $*"; }',
+    `wait_healthy() { echo "wait_healthy $1"; ${healthy ? 'return 0' : 'return 1'}; }`,
+    'set -- --rollback',
+    block,
+    'echo "reached the end of the script"',
+  ].join('\n');
+  return spawnSync('bash', ['-c', script], { encoding: 'utf8', timeout: 30_000 });
+}
+
+test('install.sh rollback: it switches, restarts, waits for "Subscribed" and exits with 0 when the service is connected', () => {
+  const run = rollback({ healthy: true, previous: '/opt/mini-watch/releases/20261212-190340-d4364c5' });
+  assert.equal(run.status, 0, run.stderr);
+  const lines = run.stdout.split('\n');
+  assert.equal(lines[0], 'switch_to /opt/mini-watch/releases/20261212-190340-d4364c5');
+  assert.equal(lines[1], 'systemctl restart mini-watch');
+  assert.match(run.stdout, /Back to the release 20261212-190340-d4364c5\. The service restarted\./);
+  assert.match(lines.find((text) => text.startsWith('wait_healthy ')), /^wait_healthy \d{10,}$/, 'the wait starts from a time in seconds');
+  assert.match(run.stdout, /The service is connected to the stream\./);
+  assert.ok(!run.stdout.includes('reached the end'), 'the block ends with exit');
+});
+
+test('install.sh rollback: when the service does not connect it exits with 1, says why and does not switch again', () => {
+  const run = rollback({ healthy: false, previous: '/opt/mini-watch/releases/20261212-190340-d4364c5' });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /The service did not connect in 120 seconds\. Log: sudo journalctl -u mini-watch -n 50/);
+  assert.doesNotMatch(run.stdout, /The service is connected/);
+  assert.equal(run.stdout.split('\n').filter((text) => text.startsWith('switch_to ')).length, 1, 'one switch only');
+  assert.ok(!run.stdout.includes('reached the end'));
+});
+
+test('install.sh rollback: without a release before it changes nothing and exits with 1', () => {
+  const run = rollback({ healthy: true, previous: '' });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /There is no release before 20261214-100000-bbbbbbb\./);
+  assert.doesNotMatch(run.stdout, /switch_to|systemctl|wait_healthy/);
+});
+
+// Runs previous_release of install.sh on a real folder. The release names start with the date, so the order is by name.
+function previousOf(names, current) {
+  // realpathSync: on a Mac the temp folder is a link. readlink -f gives the real path, and find gives the path as written.
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'mini-watch-releases-')));
+  try {
+    const releases = join(dir, 'releases');
+    mkdirSync(releases);
+    for (const name of names) mkdirSync(join(releases, name));
+    if (current) symlinkSync(join(releases, current), join(dir, 'current'));
+    const source = read('deploy/install.sh');
+    const script = [
+      'set -euo pipefail',
+      `RELEASES='${releases}'`,
+      `CURRENT='${join(dir, 'current')}'`,
+      source.match(/^current_release\(\) \{.*\}$/m)[0],
+      source.match(/^previous_release\(\) \{\n[\s\S]*?^\}$/m)[0],
+      'previous_release',
+    ].join('\n');
+    const run = spawnSync('bash', ['-c', script], { encoding: 'utf8', timeout: 30_000 });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout.trim().split('/').pop();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('install.sh rollback: the release before the current one is the next older name', () => {
+  const names = ['00000000-000000-before-releases', '20261201-100000-aaaaaaa', '20261212-190340-d4364c5', '20261214-100000-bbbbbbb'];
+  assert.equal(previousOf(names, '20261214-100000-bbbbbbb'), '20261212-190340-d4364c5');
+  assert.equal(previousOf(names, '20261212-190340-d4364c5'), '20261201-100000-aaaaaaa');
+  assert.equal(previousOf(names, '20261201-100000-aaaaaaa'), '00000000-000000-before-releases');
+});
+
+test('install.sh rollback: the oldest release has no release before it', () => {
+  const names = ['20261201-100000-aaaaaaa', '20261212-190340-d4364c5'];
+  assert.equal(previousOf(names, '20261201-100000-aaaaaaa'), '');
+  assert.equal(previousOf(['20261201-100000-aaaaaaa'], '20261201-100000-aaaaaaa'), '');
 });

@@ -2,7 +2,7 @@
 # Installs or updates the program on an Ubuntu server.
 #
 #   sudo bash deploy/install.sh             # install or update
-#   sudo bash deploy/install.sh --rollback  # go back to the version before
+#   sudo bash deploy/install.sh --rollback  # go back to the version before, and wait until it is connected
 #
 # What it does:
 # - Installs Node (a fixed version, checked against the SHA-256 value in this file).
@@ -97,9 +97,16 @@ if [ "${1:-}" = "--rollback" ]; then
     exit 1
   fi
   switch_to "$PREV"
+  SINCE="$(date +%s)"
   systemctl restart mini-watch
-  echo "Back to the release $(basename "$PREV"). The service restarted."
-  exit 0
+  echo "Back to the release $(basename "$PREV"). The service restarted. Waiting for the stream..."
+  if wait_healthy "$SINCE"; then
+    echo "The service is connected to the stream."
+    exit 0
+  fi
+  # No other release to go to: the script does not switch back to the release that the person left.
+  echo "The service did not connect in $HEALTH_WAIT_S seconds. Log: sudo journalctl -u mini-watch -n 50" >&2
+  exit 1
 fi
 
 if [ ! -x "$NODE" ] || [ "$("$NODE" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -lt "$NODE_MAJOR" ]; then

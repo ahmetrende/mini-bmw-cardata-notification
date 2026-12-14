@@ -179,9 +179,9 @@ Example. A part is open: the sound `echo`. Everything is closed: the default sou
 |---|---|
 | `Notification accepted by Pushover: ... (request <id>, HTTP 200)` | Pushover accepted the notification. This is not a delivery confirmation. |
 | `Notification not confirmed by Pushover: ...` | Pushover answered with HTTP 2xx, but the answer has no request id. The program does not count the notification as sent. It tries again later, as with ntfy. With `both`, it tries again only if ntfy failed too. |
-| `Notification failed: HTTP 400` or `HTTP 401` | Pushover refused the message. A key can be wrong. Run `sudo mini-watch doctor`. |
-| `Notification failed: HTTP 429` | Pushover refused the message. A possible cause is a limit of Pushover. The program tries again later. |
-| `Notification failed: HTTP 307, a redirect. ...` | Pushover answered with a redirect. The request has the token, so the program does not follow the redirect. It tries again later. |
+| `Notification failed: HTTP 400 from Pushover` or `HTTP 401 from Pushover` | Pushover refused the message. A key can be wrong. Run `sudo mini-watch doctor`. With `both`, a line without the word Pushover (for example `Notification failed: HTTP 503`) comes from ntfy. |
+| `Notification failed: HTTP 429 from Pushover` | Pushover refused the message. A possible cause is a limit of Pushover. The program tries again later. |
+| `Notification failed: HTTP 307 from Pushover, a redirect. ...` | Pushover answered with a redirect. The request has the token, so the program does not follow the redirect. It tries again later. |
 | `Notification failed: no answer from Pushover (...)` or `Notification failed: no answer from Pushover in 15 seconds` | The server could not reach Pushover, or Pushover did not answer in time. The text in parentheses is the error code. The program tries again later. |
 | `Set "pushover_token" ...` or `"pushover_user" must have 30 letters and digits ...` | The program did not start. A key in `config.json` is missing or wrong. The text does not show the value. |
 | `"notify_service" must be "off", "ntfy", "pushover" or "both" ...` | The program did not start. Correct the value in `config.json`. |
