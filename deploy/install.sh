@@ -245,7 +245,10 @@ cleanup_releases "$BEFORE"
 
 echo
 echo "Install done."
-if [ "${NEW_CONFIG:-0}" = 1 ]; then
+# deploy/setup.sh does the next steps itself. A "Next step" line would tell the person to do them by hand.
+if [ "${MINI_WATCH_FROM_SETUP:-0}" = 1 ]; then
+  :
+elif [ "${NEW_CONFIG:-0}" = 1 ]; then
   echo "Next step: sudo nano $DATA/config.json  (set client_id, ntfy_topic, language and timezone)"
 elif [ ! -f "$DATA/tokens.json" ]; then
   echo "Next step: log in with: sudo mini-watch login  (docs/en/04-server-setup.md, part 7)"

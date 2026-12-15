@@ -244,3 +244,11 @@ test('portal guide: the backup list has as many rows as its first sentence says,
     assert.equal(sent.length, Number(found[2]), file);
   }
 });
+
+test('install.sh: when the setup script runs it, it prints no "Next step" line', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const tail = read('deploy/install.sh').split('\necho "Install done."\n')[1];
+  const run = (extra) => spawnSync('bash', ['-c', `NEW_CONFIG=1; DATA=/nonexistent\n${tail}`], { encoding: 'utf8', env: { ...process.env, ...extra } }).stdout;
+  assert.match(run({ MINI_WATCH_FROM_SETUP: '' }), /Next step: sudo nano/);
+  assert.doesNotMatch(run({ MINI_WATCH_FROM_SETUP: '1' }), /Next step/);
+});

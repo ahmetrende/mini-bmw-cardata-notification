@@ -204,7 +204,7 @@ install_program() {
   [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || fail "Branch adı geçerli değil." "The branch name is not valid."
   on_server "sudo apt-get update -qq && sudo apt-get install -y -qq git"
   on_server "test -d mini-bmw-cardata-notification || git clone -q --branch $BRANCH $REPO_URL"
-  on_server "cd mini-bmw-cardata-notification && git pull -q --ff-only && sudo bash deploy/install.sh"
+  on_server "cd mini-bmw-cardata-notification && git pull -q --ff-only && sudo env MINI_WATCH_FROM_SETUP=1 bash deploy/install.sh"
   on_server "sudo timedatectl set-timezone $TIMEZONE"
   on_server "cd mini-bmw-cardata-notification && sudo env MINI_WATCH_DATA=/var/lib/mini-watch /usr/local/bin/node deploy/write-config.mjs $CLIENT_ID $TOPIC $LANGUAGE $TIMEZONE"
 }

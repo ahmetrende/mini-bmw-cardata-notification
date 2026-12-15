@@ -209,7 +209,7 @@ test('setup precheck: without the gcloud tool it stops with one line', () => {
 test('setup install: the server gets git, the repo, install.sh and the 4 values through the helper', () => {
   const run = sh(`${FAKE}\nLANGUAGE=tr; CLIENT_ID=${ID}; TOPIC=${TOPIC}; TIMEZONE=Europe/Istanbul; install_program; echo CALLS:; cat "$CALLS"`);
   const text = calls(run);
-  assert.match(text, /sudo bash deploy\/install\.sh/);
+  assert.match(text, /sudo env MINI_WATCH_FROM_SETUP=1 bash deploy\/install\.sh/, 'install.sh knows that the setup script runs it');
   assert.match(text, new RegExp(`write-config\\.mjs ${ID} ${TOPIC} tr Europe/Istanbul`));
   assert.match(text, /timedatectl set-timezone Europe\/Istanbul/);
   assert.ok(text.split('\n').filter(Boolean).every((line) => line.includes('--tunnel-through-iap')), 'each ssh uses the tunnel');
@@ -221,7 +221,7 @@ test('setup dry run: the whole script prints commands and writes no state', () =
   assert.match(run.stdout, /DRY-RUN: gcloud projects create cardata-notify-/);
   assert.match(run.stdout, /DRY-RUN: gcloud compute instances create cardata-server/);
   assert.match(run.stdout, /DRY-RUN: gcloud compute firewall-rules delete default-allow-ssh --quiet/);
-  assert.match(run.stdout, /DRY-RUN: gcloud compute ssh cardata-server [^\n]*sudo bash deploy\/install\.sh/);
+  assert.match(run.stdout, /DRY-RUN: gcloud compute ssh cardata-server [^\n]*sudo env MINI_WATCH_FROM_SETUP=1 bash deploy\/install\.sh/);
   assert.match(run.stdout, /DRY-RUN: gcloud compute ssh cardata-server [^\n]*sudo mini-watch login/);
   assert.match(run.stdout, /DRY-RUN: gcloud compute ssh cardata-server [^\n]*sudo mini-watch ntfy-test/);
   assert.equal(run.state, '');
