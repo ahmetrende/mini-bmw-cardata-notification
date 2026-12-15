@@ -1,8 +1,8 @@
-# Step 2 of 5: Install the ntfy app on your phone
+# Install the ntfy app on your phone
 
 [Türkçe](../tr/03-ntfy.md) · [README](../../README.md)
 
-**Time: 5 minutes.**
+This page is the manual setup with all details. The short way is the [quick setup](00-quick-setup.md).
 
 [ntfy](https://ntfy.sh) is a free, open-source notification service. It needs no account and no phone number.
 
@@ -20,7 +20,7 @@ Example output: `mini-3f9a1c7e2b5d8e0a4c`
 
 This command does not work in Windows PowerShell. On Windows, type a name yourself: `mini-` and then 18 random letters and digits.
 
-Copy the name and keep it. You need it in Step 3.
+Copy the name and keep it. You need it for the server setup.
 
 ## 2. Install the app and subscribe
 
@@ -103,7 +103,7 @@ ntfy gives no delivery confirmation. If a lost notification is not acceptable, a
 
 Menu names can change between app versions. If a notification is late on Android, check these settings first.
 
-**Icon.** On an iPhone, the notification shows the icon of the ntfy app. This icon cannot change. The ntfy option for an own icon works only on Android. You can change the emoji at the start of the title with the setting `ntfy_tags` (see [Step 4](05-operations.md)).
+**Icon.** On an iPhone, the notification shows the icon of the ntfy app. This icon cannot change. The ntfy option for an own icon works only on Android. You can change the emoji at the start of the title with the setting `ntfy_tags` (see [Run and update the program](05-operations.md)).
 
 ## Security
 
@@ -111,4 +111,4 @@ Menu names can change between app versions. If a notification is late on Android
 - The text only names the open parts and the time, for example "Front right window since 13:50". It has no location, plate number or VIN.
 - For more privacy, run your own ntfy server. Then set `ntfy_server` in `config.json`.
 
-**Next step:** Go to [Step 3, the server setup](04-server-setup.md).
+**Next step:** Go to [the server setup](04-server-setup.md).

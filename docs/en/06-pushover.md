@@ -188,7 +188,7 @@ Example. A part is open: the sound `echo`. Everything is closed: the default sou
 | `ntfy did not accept the notification. The other service did, so the program does not try again.` (or `Pushover did not ...`) | Only with `both`. One service accepted the notification and the other did not. An earlier line names the reason. The program counts the notification as sent. |
 | `Pushover did not accept the sound "echo". The program sends this notification with the default sound.` | Pushover refused the sound name. The program sent the notification again, without the sound. Check the name in `pushover_sounds`. `sudo mini-watch doctor` names the sounds that Pushover does not know. |
 
-The retries follow the same rules as with ntfy. See the line `Notification failed` in [Step 4](05-operations.md#log-lines).
+The retries follow the same rules as with ntfy. See the line `Notification failed` in [Run and update the program](05-operations.md#log-lines).
 
 ## Limits
 
@@ -197,8 +197,8 @@ The retries follow the same rules as with ntfy. See the line `Notification faile
 - **Delivery groups.** The program accepts a delivery group key in `pushover_user`. According to pushover.net, a group key works in place of a user key. The owner of the application shares a subscription link, and each person opens the link to subscribe. A message to a group counts once for each member in the monthly limit. The support page does not say if a member needs an own Pushover account and an own license. No step with a group is tested on a phone yet.
 - **Monthly limit.** According to pushover.net, a free account can send 10,000 messages in a month. The program sends a few messages each day.
 - **Rollback.** A release before Pushover sends through ntfy and needs `ntfy_topic`. A release with `pushover` but without `both` and `off` does not start when `notify_service` is `both` or `off`. Before a rollback, set `notify_service` to `ntfy` or `pushover`. See [The switch](#the-switch).
-- **Retries after an error answer.** After an HTTP 4xx answer from Pushover, the program tries again with the normal wait times (see [Step 4](05-operations.md#log-lines)). According to pushover.net, a 4xx answer means that the same request does not work. Many failed requests within a few minutes block the IP address of the server for a time. The wait between two tries grows from 30 seconds to 10 minutes, so the risk is low. Switch back to ntfy if the log shows repeated refusals.
+- **Retries after an error answer.** After an HTTP 4xx answer from Pushover, the program tries again with the normal wait times (see [Run and update the program](05-operations.md#log-lines)). According to pushover.net, a 4xx answer means that the same request does not work. Many failed requests within a few minutes block the IP address of the server for a time. The wait between two tries grows from 30 seconds to 10 minutes, so the risk is low. Switch back to ntfy if the log shows repeated refusals.
 - **Two services.** With `both`, a notification counts as sent when one service accepts it. If the other service fails, the program does not try again. That service misses this notification. If both services fail, the program tries again as with one service. The retry goes to the two services again.
 - **Privacy.** The notifications go through the Pushover servers. The text has no location, plate number or VIN.
 
-**Next step:** Go back to [Step 4, run and update the program](05-operations.md).
+**Next step:** Go back to [Run and update the program](05-operations.md).

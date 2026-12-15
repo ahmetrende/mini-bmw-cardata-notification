@@ -1,15 +1,15 @@
-# Step 3 of 5: Create a free server and start the program
+# Create a free server and start the program
 
 [Türkçe](../tr/04-sunucu-kurulumu.md) · [README](../../README.md)
 
-**Time: 30 minutes.**
+This page is the manual setup with all details. The short way is the [quick setup](00-quick-setup.md).
 
 The program must run 24 hours a day. This guide uses the free Google Cloud server (e2-micro). Another Ubuntu server also works. For another server, go to part 6.
 
 Before you start, check that you have:
 
-- [ ] The Client ID from [Step 1](02-cardata-portal.md)
-- [ ] The ntfy topic name from [Step 2](03-ntfy.md)
+- [ ] The Client ID from [the CarData portal](02-cardata-portal.md)
+- [ ] The ntfy topic name from [the ntfy page](03-ntfy.md)
 - [ ] A Google account and a payment card
 
 ## Free limits
@@ -156,7 +156,7 @@ Replace `client_id` and `ntfy_topic` with your values. The program does not star
 
 ## 7. Log in to your car account
 
-**Check first that both switches in the portal are on** (Step 1, part 4). A login before the subscription does not work.
+**Check first that both switches in the portal are on** (the [CarData portal](02-cardata-portal.md) page, part 4). A login before the subscription does not work.
 
 On the server, run:
 
@@ -227,4 +227,4 @@ You can close your computer. The service starts again by itself after a server r
 
 **Do not run the program with the same MINI account in another place.** BMW allows one stream connection for each account.
 
-**Next step:** Read [Step 4, run and update the program](05-operations.md).
+**Next step:** Read [Run and update the program](05-operations.md).

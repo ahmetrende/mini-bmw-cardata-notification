@@ -4,7 +4,7 @@
 
 [Türkçe README](README.tr.md)
 
-Start here: [Step 1 of 5, the setup guide](docs/en/02-cardata-portal.md). An AI coding agent can do the setup for you with [AGENTS.md](AGENTS.md). You do the logins, the terms and the approvals.
+Start here: [the quick setup](docs/en/00-quick-setup.md). An AI coding agent can do the setup for you with [AGENTS.md](AGENTS.md). You do the logins, the terms and the approvals.
 
 ## What it does
 
@@ -36,15 +36,11 @@ The program watches doors, windows, sunroof, trunk and hood. CarData has more da
 
 Found a problem, or do you need a new event? Open an issue in this repository.
 
-## Set up in 5 steps
+## Setup
 
-| Step | Guide | Time |
-|---|---|---|
-| 1 | [Turn on CarData in the MINI portal](docs/en/02-cardata-portal.md) | 15 min |
-| 2 | [Install the ntfy app on your phone](docs/en/03-ntfy.md) | 5 min |
-| 3 | [Create a free server and start the program](docs/en/04-server-setup.md) | 30 min |
-| 4 | [Run and update the program](docs/en/05-operations.md) | when needed |
-| 5 | [Learn how it works](docs/en/01-how-it-works.md) | optional |
+The [quick setup](docs/en/00-quick-setup.md) is one page. You turn on CarData in the MINI portal and you install the ntfy app. Then one script creates the free server and starts the program.
+
+The manual setup has all details: [the CarData portal](docs/en/02-cardata-portal.md), [the ntfy app](docs/en/03-ntfy.md) and [the server](docs/en/04-server-setup.md). After the setup, read [Run and update the program](docs/en/05-operations.md) and [How it works](docs/en/01-how-it-works.md).
 
 ## What you need
 
@@ -112,4 +108,4 @@ The tests use fake car data. They need no account. Issues and pull requests are 
 
 [MIT](LICENSE)
 
-**Next step:** Open [Step 1](docs/en/02-cardata-portal.md).
+**Next step:** Open the [quick setup](docs/en/00-quick-setup.md).

@@ -188,7 +188,7 @@ Varsayılan olarak Pushover uygulaması her bildirimde kendi varsayılan sesini 
 | `ntfy did not accept the notification. The other service did, so the program does not try again.` (veya `Pushover did not ...`) | Yalnız `both` seçiliyken görünür. Bir servis bildirimi kabul etti, diğeri etmedi. Daha önceki bir satır sebebi söyler. Program bildirimi gönderilmiş sayar. |
 | `Pushover did not accept the sound "echo". The program sends this notification with the default sound.` | Pushover ses adını reddetti. Program bildirimi ses seçmeden, varsayılan sesle yeniden yolladı. `pushover_sounds` içindeki adı kontrol et. `sudo mini-watch doctor` Pushover'ın tanımadığı sesleri söyler. |
 
-Yeniden denemeler ntfy ile aynı kurallara uyar. [4. adımdaki](05-isletim.md#log-satırları-ne-anlama-gelir) `Notification failed` satırına bak.
+Yeniden denemeler ntfy ile aynı kurallara uyar. [Programı çalıştır ve güncelle](05-isletim.md#log-satırları-ne-anlama-gelir) sayfasındaki `Notification failed` satırına bak.
 
 ## Sınırlar
 
@@ -197,8 +197,8 @@ Yeniden denemeler ntfy ile aynı kurallara uyar. [4. adımdaki](05-isletim.md#lo
 - **Teslim grupları.** Program `pushover_user` alanında bir teslim grubu anahtarını kabul eder. pushover.net'e göre bir grup anahtarı, kullanıcı anahtarının yerine çalışır. Uygulamanın sahibi bir abonelik bağlantısı paylaşır ve her kişi bu bağlantıyı açıp abone olur. Gruba giden bir mesaj, aylık limitte her üye için ayrı sayılır. Destek sayfası, bir üyenin kendi Pushover hesabına ve kendi lisansına ihtiyacı olup olmadığını yazmıyor. Grupla ilgili hiçbir adım henüz bir telefonda denenmedi.
 - **Aylık limit.** pushover.net'e göre ücretsiz bir hesap ayda 10.000 mesaj yollayabilir. Program günde birkaç mesaj yollar.
 - **Eski sürüme dönüş.** Pushover'dan önceki bir sürüm bildirimleri ntfy ile yollar ve `ntfy_topic` ister. `pushover` değerini bilen ama `both` ve `off` değerlerini bilmeyen bir sürüm, `notify_service` değeri `both` veya `off` iken başlamaz. Eski sürüme dönmeden önce `notify_service` değerini `ntfy` veya `pushover` yap. Bkz. [Servis seçimi](#servis-seçimi).
-- **Hata yanıtından sonra yeniden deneme.** Pushover HTTP 4xx ile yanıt verirse program normal bekleme süreleriyle yeniden dener ([4. adıma](05-isletim.md#log-satırları-ne-anlama-gelir) bak). pushover.net'e göre 4xx yanıtı, aynı isteğin işe yaramayacağı anlamına gelir. Kısa sürede çok sayıda başarısız istek, sunucunun IP adresini bir süre engeller. İki deneme arasındaki bekleme 30 saniyeden 10 dakikaya kadar uzar. Bu yüzden risk düşük. Log'da tekrar eden reddetmeler görürsen ntfy'ye geri dön.
+- **Hata yanıtından sonra yeniden deneme.** Pushover HTTP 4xx ile yanıt verirse program normal bekleme süreleriyle yeniden dener ([Programı çalıştır ve güncelle](05-isletim.md#log-satırları-ne-anlama-gelir) sayfasına bak). pushover.net'e göre 4xx yanıtı, aynı isteğin işe yaramayacağı anlamına gelir. Kısa sürede çok sayıda başarısız istek, sunucunun IP adresini bir süre engeller. İki deneme arasındaki bekleme 30 saniyeden 10 dakikaya kadar uzar. Bu yüzden risk düşük. Log'da tekrar eden reddetmeler görürsen ntfy'ye geri dön.
 - **İki servis.** `both` seçiliyken bir servis bildirimi kabul edince bildirim gönderilmiş sayılır. Diğer servis başarısız olursa program yeniden denemez. O servis bu bildirimi kaçırır. İki servis de başarısız olursa program, tek servisteki gibi yeniden dener. Yeniden deneme iki servise birden gider.
 - **Gizlilik.** Bildirimler Pushover sunucularından geçer. Metinde konum, plaka ya da VIN yok.
 
-**Sıradaki adım:** [4. adıma, programı çalıştır ve güncelle](05-isletim.md) sayfasına geri dön.
+**Sıradaki adım:** [Programı çalıştır ve güncelle](05-isletim.md) sayfasına geri dön.

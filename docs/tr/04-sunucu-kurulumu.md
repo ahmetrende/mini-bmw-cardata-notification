@@ -1,15 +1,15 @@
-# 3. adım / 5: Ücretsiz sunucu aç ve programı başlat
+# Ücretsiz sunucu aç ve programı başlat
 
 [English](../en/04-server-setup.md) · [README](../../README.tr.md)
 
-**Süre: 30 dakika.**
+Bu sayfa, bütün ayrıntılarıyla elle kurulumu anlatır. Kısa yol: [hızlı kurulum](00-hizli-kurulum.md).
 
 Program günün 24 saati çalışmalı. Bu rehber Google Cloud'un ücretsiz sunucusunu (e2-micro) kullanıyor. Başka bir Ubuntu sunucun varsa da olur. Öyleyse doğrudan 6. bölüme geç.
 
 Başlamadan önce şunlara sahip olduğunu kontrol et:
 
-- [ ] [1. adımdan](02-cardata-portali.md) Client ID
-- [ ] [2. adımdan](03-ntfy.md) ntfy konu adı
+- [ ] [CarData portalından](02-cardata-portali.md) Client ID
+- [ ] [ntfy sayfasından](03-ntfy.md) ntfy konu adı
 - [ ] Google hesabı ve ödeme kartı
 
 ## Ücretsiz sınırlar
@@ -156,7 +156,7 @@ sudo nano /var/lib/mini-watch/config.json
 
 ## 7. Araç hesabınla giriş yap
 
-**Önce portaldaki iki anahtarın da açık olduğunu kontrol et** (1. adım, 4. bölüm). Abonelikten önce yapılan giriş çalışmaz.
+**Önce portaldaki iki anahtarın da açık olduğunu kontrol et** ([CarData portalı](02-cardata-portali.md) sayfası, 4. bölüm). Abonelikten önce yapılan giriş çalışmaz.
 
 Sunucuda şunu çalıştır:
 
@@ -227,4 +227,4 @@ Bilgisayarını kapatabilirsin. Sunucu yeniden başlarsa servis kendiliğinden a
 
 **Programı aynı MINI hesabıyla başka bir yerde çalıştırma.** BMW, hesap başına tek akış bağlantısına izin veriyor.
 
-**Sıradaki adım:** [4. adım, programı çalıştır ve güncelle](05-isletim.md) sayfasını oku.
+**Sıradaki adım:** [Programı çalıştır ve güncelle](05-isletim.md) sayfasını oku.

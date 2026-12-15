@@ -206,3 +206,20 @@ test('install.sh rollback: the oldest release has no release before it', () => {
   assert.equal(previousOf(names, '20261201-100000-aaaaaaa'), '');
   assert.equal(previousOf(['20261201-100000-aaaaaaa'], '20261201-100000-aaaaaaa'), '');
 });
+
+test('quick setup: both guides have the Cloud Shell link with the main branch and the one setup command', () => {
+  for (const file of ['docs/en/00-quick-setup.md', 'docs/tr/00-hizli-kurulum.md']) {
+    const text = read(file);
+    assert.match(text, /shell\.cloud\.google\.com\/cloudshell\/editor\?cloudshell_git_repo=https:\/\/github\.com\/ahmetrende\/mini-bmw-cardata-notification&cloudshell_git_branch=main&show=terminal/);
+    assert.match(text, /^bash deploy\/setup\.sh$/m);
+    assert.doesNotMatch(text, /\b\d+ (minutes|dakika)\b.*(setup|kurulum)|Süre:|Time:/);
+  }
+  for (const file of ['README.md', 'README.tr.md']) assert.match(read(file), /00-(quick-setup|hizli-kurulum)\.md/);
+});
+
+test('guides: no page has a step number of the old 5 step setup or a setup time', () => {
+  const files = ['README.md', 'README.tr.md', ...['en', 'tr'].flatMap((lang) => readdirSync(new URL(`docs/${lang}/`, root)).map((name) => `docs/${lang}/${name}`))];
+  for (const file of files) {
+    assert.doesNotMatch(read(file), /Step \d of 5|\d\. adım \/ 5|\[Step \d|\[\d\. adım|\*\*Time: |\*\*Süre: |5 adımda kurulum|Set up in 5 steps/, file);
+  }
+});

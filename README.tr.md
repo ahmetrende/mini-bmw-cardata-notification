@@ -4,7 +4,7 @@
 
 [English README](README.md)
 
-Başlamak için: [1. adım, kurulum rehberi](docs/tr/02-cardata-portali.md). Bir yapay zeka kodlama aracı kurulumu [AGENTS.md](AGENTS.md) ile senin yerine yapabilir. Girişleri, şartları ve onayları sen yaparsın.
+Başlamak için: [hızlı kurulum](docs/tr/00-hizli-kurulum.md). Bir yapay zeka kodlama aracı kurulumu [AGENTS.md](AGENTS.md) ile senin yerine yapabilir. Girişleri, şartları ve onayları sen yaparsın.
 
 ## Ne işe yarar?
 
@@ -36,15 +36,11 @@ Program kapıları, camları, cam tavanı, bagajı ve kaputu izliyor. CarData'da
 
 Bir hata mı buldun ya da yeni bir olay mı istiyorsun? Bu depoda bir issue aç.
 
-## 5 adımda kurulum
+## Kurulum
 
-| Adım | Rehber | Süre |
-|---|---|---|
-| 1 | [MINI portalında CarData'yı aç](docs/tr/02-cardata-portali.md) | 15 dk |
-| 2 | [Telefona ntfy uygulamasını kur](docs/tr/03-ntfy.md) | 5 dk |
-| 3 | [Ücretsiz sunucu aç ve programı başlat](docs/tr/04-sunucu-kurulumu.md) | 30 dk |
-| 4 | [Programı çalıştır ve güncelle](docs/tr/05-isletim.md) | gerekince |
-| 5 | [Nasıl çalıştığını öğren](docs/tr/01-nasil-calisir.md) | isteğe bağlı |
+[Hızlı kurulum](docs/tr/00-hizli-kurulum.md) tek sayfadır. MINI portalında CarData'yı açarsın ve telefona ntfy uygulamasını kurarsın. Sonra tek bir script ücretsiz sunucuyu açar ve programı başlatır.
+
+Elle kurulum bütün ayrıntıları içerir: [CarData portalı](docs/tr/02-cardata-portali.md), [ntfy uygulaması](docs/tr/03-ntfy.md) ve [sunucu](docs/tr/04-sunucu-kurulumu.md). Kurulumdan sonra [Programı çalıştır ve güncelle](docs/tr/05-isletim.md) ve [Nasıl çalışır?](docs/tr/01-nasil-calisir.md) sayfalarını oku.
 
 ## Başlamadan önce neler lazım?
 
@@ -112,4 +108,4 @@ Testler sahte araç verisiyle çalışır. Hesap gerekmez. Issue ve pull request
 
 [MIT](LICENSE)
 
-**Sıradaki adım:** [1. adım](docs/tr/02-cardata-portali.md) rehberini aç.
+**Sıradaki adım:** [Hızlı kurulum](docs/tr/00-hizli-kurulum.md) sayfasını aç.

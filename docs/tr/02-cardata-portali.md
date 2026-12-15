@@ -1,15 +1,17 @@
-# 1. adım / 5: MINI portalında CarData'yı aç
+# MINI portalında CarData'yı aç
 
 [English](../en/02-cardata-portal.md) · [README](../../README.tr.md)
 
-**Süre: 15 dakika.** Bilgisayardan, tarayıcıyla yap. Portal telefonda hata verebiliyor.
+Bu sayfa, bütün ayrıntılarıyla elle kurulumu anlatır. Kısa yol: [hızlı kurulum](00-hizli-kurulum.md).
 
-Bu adımda üç şey yapacaksın:
+Bilgisayardan, tarayıcıyla yap. Portal telefonda hata verebiliyor.
+
+Bu sayfada üç şey yapacaksın:
 1. CarData'yı aç.
 2. Bir Client ID oluştur.
 3. Veri akışını ayarla.
 
-Client ID'yi bir yere not et. 3. adımda lazım olacak.
+Client ID'yi bir yere not et. Sunucu kurulumunda lazım olacak.
 
 ## 1. Portalı aç
 
@@ -45,7 +47,7 @@ Kutuda iki anahtar var. Anahtarları **bu sırayla** aç:
 3. **CarData Stream** anahtarını aç.
 4. 60 saniye daha bekle.
 
-**Authenticate device** düğmesine şimdi basma. O düğmeyi 3. adımda, program bir kod üretince kullanacaksın.
+**Authenticate device** düğmesine şimdi basma. O düğmeyi sunucu kurulumunda, program bir kod üretince kullanacaksın.
 
 ## 5. Veri akışını ayarla
 
@@ -138,4 +140,4 @@ Yazarın akışında bu 36 attribute var. Program yalnızca "zorunlu", "önerili
 - [ ] CarData API ve CarData Stream açık.
 - [ ] Akış durumu **ready**.
 
-**Sıradaki adım:** [2. adım, ntfy uygulaması](03-ntfy.md) sayfasına geç.
+**Sıradaki adım:** [ntfy uygulaması](03-ntfy.md) sayfasına geç.

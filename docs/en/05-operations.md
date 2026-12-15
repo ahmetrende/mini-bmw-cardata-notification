@@ -1,4 +1,4 @@
-# Step 4 of 5: Run and update the program
+# Run and update the program
 
 [Türkçe](../tr/05-isletim.md) · [README](../../README.md)
 
@@ -126,7 +126,7 @@ sudo mini-watch login
 sudo systemctl start mini-watch
 ```
 
-For the login steps, see [Step 3](04-server-setup.md), part 7.
+For the login steps, see [the server setup](04-server-setup.md), part 7.
 
 ## Troubleshooting
 

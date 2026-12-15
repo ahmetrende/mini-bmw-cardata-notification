@@ -1,4 +1,4 @@
-# 4. adım / 5: Programı çalıştır ve güncelle
+# Programı çalıştır ve güncelle
 
 [English](../en/05-operations.md) · [README](../../README.tr.md)
 
@@ -128,7 +128,7 @@ sudo mini-watch login
 sudo systemctl start mini-watch
 ```
 
-Giriş adımları için [3. adımın](04-sunucu-kurulumu.md) 7. bölümüne bak.
+Giriş adımları için [Sunucu kurulumu](04-sunucu-kurulumu.md) sayfasının 7. bölümüne bak.
 
 ## Sorun giderme
 

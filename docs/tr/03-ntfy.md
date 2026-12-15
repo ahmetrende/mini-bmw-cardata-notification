@@ -1,8 +1,8 @@
-# 2. adım / 5: Telefona ntfy uygulamasını kur
+# Telefona ntfy uygulamasını kur
 
 [English](../en/03-ntfy.md) · [README](../../README.tr.md)
 
-**Süre: 5 dakika.**
+Bu sayfa, bütün ayrıntılarıyla elle kurulumu anlatır. Kısa yol: [hızlı kurulum](00-hizli-kurulum.md).
 
 [ntfy](https://ntfy.sh) ücretsiz ve açık kaynaklı bir bildirim servisi. Hesap veya telefon numarası istemiyor.
 
@@ -20,7 +20,7 @@ echo "mini-$(openssl rand -hex 9)"
 
 Bu komut Windows PowerShell'de çalışmaz. Windows'ta adı kendin yaz: `mini-` ve ardından 18 rastgele harf ve rakam.
 
-Adı kopyala ve sakla. 3. adımda lazım olacak.
+Adı kopyala ve sakla. Sunucu kurulumunda lazım olacak.
 
 ## 2. Uygulamayı kur ve abone ol
 
@@ -103,7 +103,7 @@ ntfy teslim onayı vermez. Kaybolan bir bildirim kabul edilemezse teslim onayı 
 
 Menü adları uygulama sürümüne göre değişebilir. Android'de bildirim geç geliyorsa önce bu ayarlara bak.
 
-**Simge.** iPhone'da bildirim, ntfy uygulamasının simgesini gösterir. Bu simge değişmez. ntfy'nin kendi simge seçeneği yalnızca Android'de çalışır. Başlığın başındaki emojiyi `ntfy_tags` ayarıyla değiştirebilirsin ([4. adıma](05-isletim.md) bak).
+**Simge.** iPhone'da bildirim, ntfy uygulamasının simgesini gösterir. Bu simge değişmez. ntfy'nin kendi simge seçeneği yalnızca Android'de çalışır. Başlığın başındaki emojiyi `ntfy_tags` ayarıyla değiştirebilirsin ([Programı çalıştır ve güncelle](05-isletim.md) sayfasına bak).
 
 ## Güvenlik
 
@@ -111,4 +111,4 @@ Menü adları uygulama sürümüne göre değişebilir. Android'de bildirim geç
 - Metin yalnızca açık parçaları ve saatlerini söyler. Örnek: "Sağ ön cam 13:50'den beri". Konum, plaka ve VIN yoktur.
 - Daha fazla gizlilik istersen kendi ntfy sunucunu kur. Sonra `config.json` dosyasında `ntfy_server` alanını ayarla.
 
-**Sıradaki adım:** [3. adım, sunucu kurulumu](04-sunucu-kurulumu.md) sayfasına geç.
+**Sıradaki adım:** [Sunucu kurulumu](04-sunucu-kurulumu.md) sayfasına geç.

@@ -1,15 +1,17 @@
-# Step 1 of 5: Turn on CarData in the MINI portal
+# Turn on CarData in the MINI portal
 
 [Türkçe](../tr/02-cardata-portali.md) · [README](../../README.md)
 
-**Time: 15 minutes.** Use a desktop browser. The portal can fail on a phone.
+This page is the manual setup with all details. The short way is the [quick setup](00-quick-setup.md).
+
+Use a desktop browser. The portal can fail on a phone.
 
 You do three things here:
 1. Turn on CarData.
 2. Create a Client ID.
 3. Set up the data stream.
 
-Keep the Client ID. You need it in Step 3.
+Keep the Client ID. You need it for the server setup.
 
 ## 1. Open the portal
 
@@ -45,7 +47,7 @@ The box has two switches. Turn them on **in this order**:
 3. Turn on **CarData Stream**.
 4. Wait 60 more seconds.
 
-Do **not** press **Authenticate device** now. You use that button in Step 3, after the program makes a code.
+Do **not** press **Authenticate device** now. You use that button in the server setup, after the program makes a code.
 
 ## 5. Set up the data stream
 
@@ -138,4 +140,4 @@ The stream of the author has these 36 attributes. The program needs only the att
 - [ ] CarData API and CarData Stream are on.
 - [ ] The stream status is **ready**.
 
-**Next step:** Go to [Step 2, the ntfy app](03-ntfy.md).
+**Next step:** Go to [the ntfy app](03-ntfy.md).
