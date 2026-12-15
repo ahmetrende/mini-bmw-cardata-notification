@@ -273,3 +273,17 @@ test('setup: the long steps of the whole script have a title', () => {
     assert.ok(run.stdout.includes(`==> ${title}`), title);
   }
 });
+
+test('setup budget: the script tries the budget command again when the new project is not ready', () => {
+  const code = 'sleep() { :; }\nN=0\ngcloud() { case "$*" in *"budgets create"*) N=$((N + 1)); [ "$N" -ge 3 ] ;; *describe*) echo TRY ;; esac; }\nLANGUAGE=en; BILLING=b; PROJECT=p; make_budget; echo "tries=$N"';
+  const run = sh(code);
+  assert.match(run.stdout, /tries=3\n$/);
+  assert.match(run.stdout, /tries again in 15 seconds/);
+});
+
+test('setup budget: the script stops with a clear message when the budget command fails each time', () => {
+  const run = sh('sleep() { :; }\ngcloud() { case "$*" in *"budgets create"*) return 1 ;; *describe*) echo TRY ;; esac; }\nLANGUAGE=en; BILLING=b; PROJECT=p; make_budget; echo not-reached');
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr + run.stdout, /STOPPED: The budget alert was not set\./);
+  assert.doesNotMatch(run.stdout, /not-reached/);
+});

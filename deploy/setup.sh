@@ -156,8 +156,17 @@ make_budget() {
     amount="${ANSWER//[^0-9]/}"
   fi
   [ -n "$amount" ] || fail "Tutar bir sayı olmalı." "The amount must be a number."
-  run gcloud billing budgets create --billing-account="$BILLING" --display-name="cardata alert" --budget-amount="${amount}${currency}" \
-    --filter-projects="projects/$PROJECT" --threshold-rule=percent=0.5 --threshold-rule=percent=1.0
+  # Google refuses this command for about 3 minutes after it creates a project (seen on 2026-12-16). So try again.
+  local try
+  for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    if run gcloud billing budgets create --billing-account="$BILLING" --display-name="cardata alert" --budget-amount="${amount}${currency}" \
+      --filter-projects="projects/$PROJECT" --threshold-rule=percent=0.5 --threshold-rule=percent=1.0 2>/dev/null; then
+      return 0
+    fi
+    m "Google yeni projeyi henüz hazırlamadı. Script 15 saniye sonra yeniden dener ($try/12)." "Google did not finish the new project yet. The script tries again in 15 seconds ($try/12)."
+    sleep 15
+  done
+  fail "Bütçe uyarısı kurulamadı. Birkaç dakika sonra aynı komutu yeniden çalıştır." "The budget alert was not set. Run the same command again in some minutes."
 }
 
 make_server() {
