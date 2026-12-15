@@ -228,3 +228,19 @@ test('quick setup: both guides tell what the budget alert does', () => {
   assert.match(read('docs/en/00-quick-setup.md'), /Google sends you an e-mail when the cost comes near the limit\. The alert does not stop the cost\./);
   assert.match(read('docs/tr/00-hizli-kurulum.md'), /Maliyet sınıra yaklaşırsa Google sana e-posta atar\. Uyarı harcamayı durdurmaz\./);
 });
+
+test('portal guide: the backup list has as many rows as its first sentence says, in both languages', () => {
+  for (const [file, start, pattern, yes] of [
+    ['docs/en/02-cardata-portal.md', '## Backup', /This table has (\d+) attributes\. The tested car sends (\d+) of them/, 'yes'],
+    ['docs/tr/02-cardata-portali.md', '## Yedek', /Bu tabloda (\d+) attribute var\. Test edilen araç (\d+) tanesini yolluyor/, 'evet'],
+  ]) {
+    const text = read(file);
+    const section = text.slice(text.indexOf(start)).split('\n## ')[0];
+    const rows = section.split('\n').filter((line) => line.startsWith('| `vehicle.'));
+    const sent = rows.filter((line) => line.split(' | ').at(-1).startsWith(yes));
+    const found = section.match(pattern);
+    assert.ok(found, `${file}: the first sentence gives the two numbers`);
+    assert.equal(rows.length, Number(found[1]), file);
+    assert.equal(sent.length, Number(found[2]), file);
+  }
+});

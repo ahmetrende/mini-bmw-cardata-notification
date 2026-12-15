@@ -86,7 +86,7 @@ The portal shows the attributes that exist for your car type. The stream sends o
 
 ## Backup: the full list of the author's selection
 
-The stream of the author has these 36 attributes. The program needs only the attributes that say "required", "recommended" or a setting name. The others are optional. If the portal loses your list, tick these attributes again with **Change data selection**.
+This table has 59 attributes. The tested car sends 45 of them (2026-12-16). The program needs only the attributes that say "required", "recommended" or a setting name. The others are optional. If the portal loses your list, tick these attributes again with **Change data selection**.
 
 | Attribute | Use | Sent by the tested car |
 |---|---|---|
@@ -110,6 +110,8 @@ The stream of the author has these 36 attributes. The program needs only the att
 | `vehicle.drivetrain.lastRemainingRange` | Range, alternative (`notify_battery`) | yes |
 | `vehicle.drivetrain.electricEngine.charging.status` | Charging state (`notify_battery`) | yes |
 | `vehicle.body.chargingPort.status` | Plug state (`notify_battery`) | yes |
+| `vehicle.cabin.infotainment.navigation.currentLocation.latitude` | Position, latitude (`notify_drive_start`) | yes |
+| `vehicle.cabin.infotainment.navigation.currentLocation.longitude` | Position, longitude (`notify_drive_start`) | yes |
 | `vehicle.cabin.sunroof.overallStatus` | General sunroof state. The program only records it. | yes |
 | `vehicle.cabin.sunroof.relativePosition` | Sunroof opening in percent. Not used. | no |
 | `vehicle.drivetrain.engine.isIgnitionOn` | Ignition state. The program uses it if the car sends it. | no |
@@ -126,6 +128,27 @@ The stream of the author has these 36 attributes. The program needs only the att
 | `vehicle.trip.segment.end.travelledDistance` | Mileage after the last drive. Not used. | no |
 | `vehicle.drivetrain.electricEngine.charging.connectorStatus` | Plug type and state. Not used. | no |
 | `vehicle.drivetrain.electricEngine.charging.hvStatus` | High-voltage charging system. Not used. | no |
+| `vehicle.cabin.infotainment.navigation.currentLocation.altitude` | Position, altitude. Not used. | yes |
+| `vehicle.cabin.infotainment.navigation.currentLocation.heading` | Position, heading. Not used. | yes |
+| `vehicle.body.chargingPort.plugEventId` | Id of the plug event. Not used. | yes |
+| `vehicle.chassis.axle.row1.wheel.left.tire.pressure` | Tire pressure. Not used. | yes |
+| `vehicle.chassis.axle.row1.wheel.left.tire.pressureTarget` | Target tire pressure. Not used. | yes |
+| `vehicle.chassis.axle.row1.wheel.right.tire.pressure` | Tire pressure. Not used. | yes |
+| `vehicle.chassis.axle.row1.wheel.right.tire.pressureTarget` | Target tire pressure. Not used. | yes |
+| `vehicle.chassis.axle.row2.wheel.left.tire.pressure` | Tire pressure. Not used. | yes |
+| `vehicle.chassis.axle.row2.wheel.left.tire.pressureTarget` | Target tire pressure. Not used. | yes |
+| `vehicle.chassis.axle.row2.wheel.right.tire.pressure` | Tire pressure. Not used. | yes |
+| `vehicle.chassis.axle.row2.wheel.right.tire.pressureTarget` | Target tire pressure. Not used. | yes |
+| `vehicle.drivetrain.electricEngine.charging.chargingMode` | Charging mode. Not used. | yes |
+| `vehicle.drivetrain.electricEngine.charging.method` | Charging method. Not used. | yes |
+| `vehicle.drivetrain.electricEngine.charging.profile.climatizationActive` | Climate setting of the charging profile. A remote climate start did not change this value (2 tests, December 2026). Not used. | yes |
+| `vehicle.drivetrain.electricEngine.charging.profile.isRcpConfigComplete` | Setting of the charging profile. Not used. | yes |
+| `vehicle.drivetrain.electricEngine.charging.profile.timerType` | Timer type of the charging profile. Not used. | yes |
+| `vehicle.powertrain.electric.battery.charging.power` | Charging power. Not used. | yes |
+| `vehicle.trip.segment.accumulated.drivetrain.transmission.setting.fractionDriveEcoPro` | Drive summary: share of the drive mode. Not used. | yes |
+| `vehicle.trip.segment.accumulated.drivetrain.transmission.setting.fractionDriveEcoProPlus` | Drive summary: share of the drive mode. Not used. | yes |
+| `vehicle.trip.segment.accumulated.drivetrain.transmission.setting.fractionDriveElectric` | Drive summary: share of the drive mode. Not used. | yes |
+| `vehicle.trip.segment.end.drivetrain.batteryManagement.hvSoc` | Battery level at the end of the drive. Not used. | yes |
 
 ## Portal problems
 

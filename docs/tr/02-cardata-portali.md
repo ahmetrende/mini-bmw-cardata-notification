@@ -86,7 +86,7 @@ Portal, araç tipine uygun attribute'ları gösterir. Akış ise yalnızca arac�
 
 ## Yedek: yazarın tam seçim listesi
 
-Yazarın akışında bu 36 attribute var. Program yalnızca "zorunlu", "önerilir" ya da bir ayar adı yazan attribute'lara ihtiyaç duyar. Diğerleri isteğe bağlı. Portal listeni kaybederse bu attribute'ları **Change data selection** ile yeniden işaretle.
+Bu tabloda 59 attribute var. Test edilen araç 45 tanesini yolluyor (16 Aralık 2026). Program yalnızca "zorunlu", "önerilir" ya da bir ayar adı yazan attribute'lara ihtiyaç duyar. Diğerleri isteğe bağlı. Portal listeni kaybederse bu attribute'ları **Change data selection** ile yeniden işaretle.
 
 | Attribute | Ne için | Test edilen araç yolluyor mu? |
 |---|---|---|
@@ -110,6 +110,8 @@ Yazarın akışında bu 36 attribute var. Program yalnızca "zorunlu", "önerili
 | `vehicle.drivetrain.lastRemainingRange` | Menzil, alternatif (`notify_battery`) | evet |
 | `vehicle.drivetrain.electricEngine.charging.status` | Şarj durumu (`notify_battery`) | evet |
 | `vehicle.body.chargingPort.status` | Fiş durumu (`notify_battery`) | evet |
+| `vehicle.cabin.infotainment.navigation.currentLocation.latitude` | Konum, enlem (`notify_drive_start`) | evet |
+| `vehicle.cabin.infotainment.navigation.currentLocation.longitude` | Konum, boylam (`notify_drive_start`) | evet |
 | `vehicle.cabin.sunroof.overallStatus` | Cam tavanın genel durumu. Program yalnızca kaydeder. | evet |
 | `vehicle.cabin.sunroof.relativePosition` | Cam tavan açıklığı (yüzde). Kullanılmıyor. | hayır |
 | `vehicle.drivetrain.engine.isIgnitionOn` | Kontak durumu. Araç yollarsa program kullanır. | hayır |
@@ -126,6 +128,27 @@ Yazarın akışında bu 36 attribute var. Program yalnızca "zorunlu", "önerili
 | `vehicle.trip.segment.end.travelledDistance` | Son sürüşten sonraki kilometre. Kullanılmıyor. | hayır |
 | `vehicle.drivetrain.electricEngine.charging.connectorStatus` | Fiş türü ve durumu. Kullanılmıyor. | hayır |
 | `vehicle.drivetrain.electricEngine.charging.hvStatus` | Yüksek gerilim şarj sistemi. Kullanılmıyor. | hayır |
+| `vehicle.cabin.infotainment.navigation.currentLocation.altitude` | Konum, yükseklik. Kullanılmıyor. | evet |
+| `vehicle.cabin.infotainment.navigation.currentLocation.heading` | Konum, yön. Kullanılmıyor. | evet |
+| `vehicle.body.chargingPort.plugEventId` | Fiş olayının kimliği. Kullanılmıyor. | evet |
+| `vehicle.chassis.axle.row1.wheel.left.tire.pressure` | Lastik basıncı. Kullanılmıyor. | evet |
+| `vehicle.chassis.axle.row1.wheel.left.tire.pressureTarget` | Hedef lastik basıncı. Kullanılmıyor. | evet |
+| `vehicle.chassis.axle.row1.wheel.right.tire.pressure` | Lastik basıncı. Kullanılmıyor. | evet |
+| `vehicle.chassis.axle.row1.wheel.right.tire.pressureTarget` | Hedef lastik basıncı. Kullanılmıyor. | evet |
+| `vehicle.chassis.axle.row2.wheel.left.tire.pressure` | Lastik basıncı. Kullanılmıyor. | evet |
+| `vehicle.chassis.axle.row2.wheel.left.tire.pressureTarget` | Hedef lastik basıncı. Kullanılmıyor. | evet |
+| `vehicle.chassis.axle.row2.wheel.right.tire.pressure` | Lastik basıncı. Kullanılmıyor. | evet |
+| `vehicle.chassis.axle.row2.wheel.right.tire.pressureTarget` | Hedef lastik basıncı. Kullanılmıyor. | evet |
+| `vehicle.drivetrain.electricEngine.charging.chargingMode` | Şarj modu. Kullanılmıyor. | evet |
+| `vehicle.drivetrain.electricEngine.charging.method` | Şarj yöntemi. Kullanılmıyor. | evet |
+| `vehicle.drivetrain.electricEngine.charging.profile.climatizationActive` | Şarj profilindeki iklimlendirme ayarı. Uzaktan iklimlendirme bu değeri değiştirmedi (2 deneme, Aralık 2026). Kullanılmıyor. | evet |
+| `vehicle.drivetrain.electricEngine.charging.profile.isRcpConfigComplete` | Şarj profili ayarı. Kullanılmıyor. | evet |
+| `vehicle.drivetrain.electricEngine.charging.profile.timerType` | Şarj profilindeki zamanlayıcı türü. Kullanılmıyor. | evet |
+| `vehicle.powertrain.electric.battery.charging.power` | Şarj gücü. Kullanılmıyor. | evet |
+| `vehicle.trip.segment.accumulated.drivetrain.transmission.setting.fractionDriveEcoPro` | Sürüş özeti: sürüş modunun payı. Kullanılmıyor. | evet |
+| `vehicle.trip.segment.accumulated.drivetrain.transmission.setting.fractionDriveEcoProPlus` | Sürüş özeti: sürüş modunun payı. Kullanılmıyor. | evet |
+| `vehicle.trip.segment.accumulated.drivetrain.transmission.setting.fractionDriveElectric` | Sürüş özeti: sürüş modunun payı. Kullanılmıyor. | evet |
+| `vehicle.trip.segment.end.drivetrain.batteryManagement.hvSoc` | Sürüş sonundaki batarya seviyesi. Kullanılmıyor. | evet |
 
 ## Portalda karşılaşabileceğin sorunlar
 
