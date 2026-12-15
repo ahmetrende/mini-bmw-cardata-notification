@@ -77,6 +77,8 @@ ask_language() {
   state_set language "$LANGUAGE"
 }
 
+no_timezone() { fail "Saat dilimi bulunamadı: $TIMEZONE. Örnek: Europe/Istanbul." "The time zone was not found: $TIMEZONE. Example: Europe/Istanbul."; }
+
 ask_inputs() {
   ask_client_id
   TIMEZONE="$(state_get timezone)"
@@ -86,6 +88,8 @@ ask_inputs() {
     ask "$(m "Saat dilimi [$default]:" "Time zone [$default]:")"
     TIMEZONE="$ANSWER"
     [[ "$TIMEZONE" =~ ^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$ ]] || TIMEZONE="$default"
+    # A name with the right form can be wrong ("Istanbul"). Find that here, before the script creates a resource.
+    if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$TIMEZONE" ]; then no_timezone; fi
     state_set timezone "$TIMEZONE"
   fi
   TOPIC="$(state_get topic)"
@@ -113,11 +117,13 @@ precheck() {
     BILLING="$list"
   else
     printf '%s\n' "$list" | nl -w1 -s') '
-    local pick
     ask "$(m "Hangi fatura hesabı? Numarasını yaz:" "Which billing account? Type its number:")"
-    pick="$ANSWER"
-    BILLING="$(printf '%s\n' "$list" | sed -n "${pick//[^0-9]/}p")"
-    [ -n "$BILLING" ] || fail "Geçerli bir numara yazmadın." "That was not a valid number."
+    # Only a whole number from the list. With an empty answer sed would print each line of the list.
+    if [[ "$ANSWER" =~ ^[1-9][0-9]*$ ]] && [ "$ANSWER" -le "$count" ] 2>/dev/null; then
+      BILLING="$(printf '%s\n' "$list" | sed -n "${ANSWER}p")"
+    else
+      fail "Geçerli bir numara yazmadın." "That was not a valid number."
+    fi
   fi
   state_set billing "$BILLING"
 }
@@ -158,15 +164,20 @@ make_budget() {
   fi
   [ -n "$amount" ] || fail "Tutar bir sayı olmalı." "The amount must be a number."
   # Google refuses this command for about 3 minutes after it creates a project (seen on 2026-12-16). So try again.
-  local try
+  local try errors
+  errors="$(mktemp)"
   for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if run gcloud billing budgets create --billing-account="$BILLING" --display-name="cardata alert" --budget-amount="${amount}${currency}" \
-      --filter-projects="projects/$PROJECT" --threshold-rule=percent=0.5 --threshold-rule=percent=1.0 2>/dev/null; then
+      --filter-projects="projects/$PROJECT" --threshold-rule=percent=0.5 --threshold-rule=percent=1.0 2>"$errors"; then
+      rm -f "$errors"
       return 0
     fi
     m "Google yeni projeyi henüz hazırlamadı. Script 15 saniye sonra yeniden dener ($try/12)." "Google did not finish the new project yet. The script tries again in 15 seconds ($try/12)."
     sleep 15
   done
+  # The last error text of gcloud. Without it, a permission error looks like a project that is not ready.
+  cat "$errors" >&2
+  rm -f "$errors"
   fail "Bütçe uyarısı kurulamadı. Birkaç dakika sonra aynı komutu yeniden çalıştır." "The budget alert was not set. Run the same command again in some minutes."
 }
 
@@ -204,8 +215,10 @@ install_program() {
   [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || fail "Branch adı geçerli değil." "The branch name is not valid."
   on_server "sudo apt-get update -qq && sudo apt-get install -y -qq git"
   on_server "test -d mini-bmw-cardata-notification || git clone -q --branch $BRANCH $REPO_URL"
+  # Before install.sh: a time zone that the server refuses must not make a new release at each run.
+  # An empty value in the state makes the script ask for the time zone again.
+  on_server "sudo timedatectl set-timezone $TIMEZONE" || { state_set timezone ""; no_timezone; }
   on_server "cd mini-bmw-cardata-notification && git pull -q --ff-only && sudo env MINI_WATCH_FROM_SETUP=1 bash deploy/install.sh"
-  on_server "sudo timedatectl set-timezone $TIMEZONE"
   on_server "cd mini-bmw-cardata-notification && sudo env MINI_WATCH_DATA=/var/lib/mini-watch /usr/local/bin/node deploy/write-config.mjs $CLIENT_ID $TOPIC $LANGUAGE $TIMEZONE"
 }
 
@@ -223,7 +236,9 @@ login_step() {
 }
 
 start_service() {
-  on_server "sudo systemctl enable --now mini-watch"
+  # A restart, not only a start: the service writes "Subscribed" one time for each connection.
+  # After a stop of this step, the next run needs a new line to see.
+  on_server "sudo systemctl enable mini-watch && sudo systemctl restart mini-watch"
   on_server "for i in \$(seq 1 40); do sudo journalctl -u mini-watch --since=-5min -o cat --no-pager | grep 'Subscribed: ' >/dev/null && exit 0; sleep 3; done; exit 1" \
     || fail "Servis akışa bağlanmadı. Portalda iki anahtarın açık olduğunu kontrol et." "The service did not connect to the stream. Check that the two switches in the portal are on."
   on_server "sudo mini-watch doctor"

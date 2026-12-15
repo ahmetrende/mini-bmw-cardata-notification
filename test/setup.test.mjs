@@ -293,3 +293,48 @@ test('setup confirmation: the list tells what the budget alert does', () => {
   assert.match(run.stdout, /Google sends you an e-mail when the cost comes near the limit\./);
   assert.match(run.stdout, /The alert does not stop the cost\./);
 });
+
+test('setup billing: with 2 accounts, an empty answer or a wrong number stops the script and saves no account', () => {
+  const two = { BILLING_LIST: '0A0A0A-111111-222222\n0B0B0B-333333-444444' };
+  for (const input of ['\n', '0\n', '3\n', '1.5\n']) {
+    const run = sh(`${FAKE}\nLANGUAGE=en; precheck; echo "after=$BILLING"`, { input, env: two });
+    assert.notEqual(run.status, 0, `answer ${JSON.stringify(input)}`);
+    assert.match(run.stderr + run.stdout, /That was not a valid number\./);
+    assert.doesNotMatch(run.stdout, /after=/);
+  }
+  const ok = sh(`${FAKE}\nLANGUAGE=en; precheck; echo "after=$BILLING"; echo "state=$(state_get billing)"`, { input: '2\n', env: two });
+  assert.match(ok.stdout, /after=0B0B0B-333333-444444\nstate=0B0B0B-333333-444444\n/);
+});
+
+test('setup time zone: a name that the computer does not know stops the script and is not saved', async (t) => {
+  const { existsSync } = await import('node:fs');
+  if (!existsSync('/usr/share/zoneinfo')) return t.skip('this computer has no zoneinfo folder');
+  const run = sh('LANGUAGE=en; ask_inputs; echo after', { input: `${ID}\nMars/Phobos\n` });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr + run.stdout, /The time zone was not found: Mars\/Phobos\. Example: Europe\/Istanbul\./);
+  assert.doesNotMatch(run.stdout, /after/);
+});
+
+test('setup install: the time zone is set before install.sh, and a refused time zone is asked again at the next run', () => {
+  const run = sh(`${FAKE}\nLANGUAGE=tr; CLIENT_ID=${ID}; TOPIC=${TOPIC}; TIMEZONE=Europe/Istanbul; install_program; echo CALLS:; cat "$CALLS"`);
+  const lines = calls(run).split('\n');
+  const at = (text) => lines.findIndex((line) => line.includes(text));
+  assert.ok(at('timedatectl set-timezone') > -1 && at('timedatectl set-timezone') < at('deploy/install.sh'), 'the time zone comes first');
+  const bad = sh(`${FAKE}\ngcloud() { case "$*" in *timedatectl*) return 1 ;; esac; }\nLANGUAGE=en; CLIENT_ID=${ID}; TOPIC=${TOPIC}; TIMEZONE=Mars/Phobos; state_set timezone Mars/Phobos; ( install_program ) || true; echo "saved=[$(state_get timezone)]"; echo CALLS:; cat "$CALLS"`);
+  assert.match(bad.stdout, /saved=\[\]/);
+  assert.match(bad.stderr + bad.stdout, /The time zone was not found: Mars\/Phobos/);
+});
+
+test('setup start: each run starts the service again, so the script sees a new "Subscribed" line', () => {
+  const run = sh(`${FAKE}\nLANGUAGE=en; start_service; echo CALLS:; cat "$CALLS"`);
+  assert.match(calls(run), /sudo systemctl enable mini-watch && sudo systemctl restart mini-watch/);
+  assert.doesNotMatch(calls(run), /enable --now/);
+});
+
+test('setup budget: the script shows the error text of gcloud one time, and only when each try fails', () => {
+  const run = sh('sleep() { :; }\ngcloud() { case "$*" in *"budgets create"*) echo "PERMISSION_DENIED: no access" >&2; return 1 ;; *describe*) echo TRY ;; esac; }\nLANGUAGE=en; BILLING=b; PROJECT=p; make_budget');
+  assert.equal((run.stderr + run.stdout).split('PERMISSION_DENIED: no access').length - 1, 1);
+  const later = sh('sleep() { :; }\nN=0\ngcloud() { case "$*" in *"budgets create"*) N=$((N + 1)); [ "$N" -ge 3 ] || { echo NOT_READY >&2; return 1; } ;; *describe*) echo TRY ;; esac; }\nLANGUAGE=en; BILLING=b; PROJECT=p; make_budget');
+  assert.equal(later.status, 0);
+  assert.doesNotMatch(later.stderr + later.stdout, /NOT_READY/);
+});
