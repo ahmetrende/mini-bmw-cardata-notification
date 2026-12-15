@@ -64,7 +64,7 @@ bash deploy/setup.sh
 ```
 
 5. Answer the questions: the language, the Client ID and the time zone.
-6. The script shows what it will create. Read the list. Type `yes` and press Enter.
+6. The script shows what it will create. Read the list. The budget alert is free. Google sends you an e-mail when the cost comes near the limit. The alert does not stop the cost. Type `yes` and press Enter.
 7. The script creates the project, the budget alert and the server. Each step shows a title that starts with `==>`. Wait until the script asks again.
 8. The script shows a topic name. In the ntfy app, press **+**, type the name, keep the server `ntfy.sh` and press **Subscribe**. Then press Enter in the terminal.
 9. The script shows the lines `USER_CODE` and `VERIFICATION_URI`. Open the link of the `VERIFICATION_URI` line on your computer or phone. Log in with your MINI ID. Type the code of the `USER_CODE` line and approve it. Wait for the page "Login successful". The code is valid for 5 minutes.

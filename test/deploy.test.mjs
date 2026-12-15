@@ -223,3 +223,8 @@ test('guides: no page has a step number of the old 5 step setup or a setup time'
     assert.doesNotMatch(read(file), /Step \d of 5|\d\. adım \/ 5|\[Step \d|\[\d\. adım|\*\*Time: |\*\*Süre: |5 adımda kurulum|Set up in 5 steps/, file);
   }
 });
+
+test('quick setup: both guides tell what the budget alert does', () => {
+  assert.match(read('docs/en/00-quick-setup.md'), /Google sends you an e-mail when the cost comes near the limit\. The alert does not stop the cost\./);
+  assert.match(read('docs/tr/00-hizli-kurulum.md'), /Maliyet sınıra yaklaşırsa Google sana e-posta atar\. Uyarı harcamayı durdurmaz\./);
+});

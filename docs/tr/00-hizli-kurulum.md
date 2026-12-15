@@ -64,7 +64,7 @@ bash deploy/setup.sh
 ```
 
 5. Soruları cevapla: dil, Client ID ve saat dilimi.
-6. Script neleri açacağını gösterir. Listeyi oku. `evet` yaz ve Enter'a bas.
+6. Script neleri açacağını gösterir. Listeyi oku. Bütçe uyarısı ücretsizdir. Maliyet sınıra yaklaşırsa Google sana e-posta atar. Uyarı harcamayı durdurmaz. `evet` yaz ve Enter'a bas.
 7. Script projeyi, bütçe uyarısını ve sunucuyu açar. Her adım `==>` ile başlayan bir başlık yazar. Script yeniden soru sorana kadar bekle.
 8. Script bir konu adı gösterir. ntfy uygulamasında **+** düğmesine bas, adı yaz, sunucu `ntfy.sh` kalsın, **Subscribe** düğmesine bas. Sonra terminalde Enter'a bas.
 9. Script `USER_CODE` ve `VERIFICATION_URI` satırlarını gösterir. `VERIFICATION_URI` satırındaki bağlantıyı bilgisayarında veya telefonunda aç. MINI ID'nle giriş yap. `USER_CODE` satırındaki kodu yaz ve onayla. "Login successful" sayfasını gör. Kod 5 dakika geçerli.

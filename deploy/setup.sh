@@ -125,6 +125,7 @@ precheck() {
 confirm_plan() {
   m "Script şunları açacak: 1 proje, 1 bütçe uyarısı, 1 sunucu (e2-micro, us-central1, 30 GB standart disk)." "The script will create: 1 project, 1 budget alert, 1 server (e2-micro, us-central1, 30 GB standard disk)."
   m "Bunlar Google'ın ücretsiz sınırları içinde. Sınırı aşan kullanım ücretlidir: https://cloud.google.com/free" "These are in the free limits of Google. Use above the limits costs money: https://cloud.google.com/free"
+  m "Bütçe uyarısı ücretsizdir. Maliyet sınıra yaklaşırsa Google sana e-posta atar. Uyarı harcamayı durdurmaz." "The budget alert is free. Google sends you an e-mail when the cost comes near the limit. The alert does not stop the cost."
   if [ "$DRY_RUN" = 1 ]; then return 0; fi
   local word answer
   word="$(m evet yes)"

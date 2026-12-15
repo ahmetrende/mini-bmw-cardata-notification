@@ -287,3 +287,9 @@ test('setup budget: the script stops with a clear message when the budget comman
   assert.match(run.stderr + run.stdout, /STOPPED: The budget alert was not set\./);
   assert.doesNotMatch(run.stdout, /not-reached/);
 });
+
+test('setup confirmation: the list tells what the budget alert does', () => {
+  const run = sh(`${FAKE}\nLANGUAGE=en; confirm_plan`, { input: 'yes\n' });
+  assert.match(run.stdout, /Google sends you an e-mail when the cost comes near the limit\./);
+  assert.match(run.stdout, /The alert does not stop the cost\./);
+});
