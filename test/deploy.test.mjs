@@ -229,19 +229,21 @@ test('quick setup: both guides tell what the budget alert does', () => {
   assert.match(read('docs/tr/00-hizli-kurulum.md'), /Maliyet sınıra yaklaşırsa Google sana e-posta atar\. Uyarı harcamayı durdurmaz\./);
 });
 
-test('portal guide: the backup list has as many rows as its first sentence says, in both languages', () => {
+test('portal guide: the backup list has the numbers of rows that its first paragraph gives, in both languages', () => {
   for (const [file, start, pattern, yes] of [
-    ['docs/en/02-cardata-portal.md', '## Backup', /This table has (\d+) attributes\. The tested car sends (\d+) of them/, 'yes'],
-    ['docs/tr/02-cardata-portali.md', '## Yedek', /Bu tabloda (\d+) attribute var\. Test edilen araç (\d+) tanesini yolluyor/, 'evet'],
+    ['docs/en/02-cardata-portal.md', '## Backup: the attribute list of the tested car', /The car sent (\d+) of them in one week\. The table shows these (\d+) attributes and (\d+) attributes that the author tested before and that the car did not send\./, 'yes'],
+    ['docs/tr/02-cardata-portali.md', '## Yedek: test edilen aracın attribute listesi', /Araç bir haftada (\d+) tanesini yolladı\. Tablo bu (\d+) attribute'u ve daha önce denenip gelmeyen (\d+) attribute'u gösterir\./, 'evet'],
   ]) {
     const text = read(file);
     const section = text.slice(text.indexOf(start)).split('\n## ')[0];
     const rows = section.split('\n').filter((line) => line.startsWith('| `vehicle.'));
     const sent = rows.filter((line) => line.split(' | ').at(-1).startsWith(yes));
     const found = section.match(pattern);
-    assert.ok(found, `${file}: the first sentence gives the two numbers`);
-    assert.equal(rows.length, Number(found[1]), file);
-    assert.equal(sent.length, Number(found[2]), file);
+    assert.ok(text.includes(`\n${start}\n`), `${file}: the section has the new title`);
+    assert.ok(found, `${file}: the first paragraph gives the numbers`);
+    assert.equal(sent.length, Number(found[1]), file);
+    assert.equal(found[2], found[1], file);
+    assert.equal(rows.length - sent.length, Number(found[3]), file);
   }
 });
 

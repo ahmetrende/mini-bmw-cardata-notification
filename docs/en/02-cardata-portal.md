@@ -84,9 +84,9 @@ Do **not** press **Authenticate device** now. You use that button in the server 
 
 The portal shows the attributes that exist for your car type. The stream sends only the attributes that your car supports. A missing attribute does not cause an error. The notification for that part does not work.
 
-## Backup: the full list of the author's selection
+## Backup: the attribute list of the tested car
 
-This table has 59 attributes. The tested car sends 45 of them (2026-12-16). The program needs only the attributes that say "required", "recommended" or a setting name. The others are optional. If the portal loses your list, tick these attributes again with **Change data selection**.
+The author selected all attributes in the portal (December 2026). The car sent 45 of them in one week. The table shows these 45 attributes and 14 attributes that the author tested before and that the car did not send. The program needs only the attributes that say "required", "recommended" or a setting name. The others are optional. If the portal loses your list, tick these attributes again with **Change data selection**.
 
 | Attribute | Use | Sent by the tested car |
 |---|---|---|

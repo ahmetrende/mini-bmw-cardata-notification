@@ -84,9 +84,9 @@ Kutuda iki anahtar var. Anahtarları **bu sırayla** aç:
 
 Portal, araç tipine uygun attribute'ları gösterir. Akış ise yalnızca aracının desteklediklerini yollar. Eksik bir attribute hata vermez, ama o parça için bildirim çalışmaz.
 
-## Yedek: yazarın tam seçim listesi
+## Yedek: test edilen aracın attribute listesi
 
-Bu tabloda 59 attribute var. Test edilen araç 45 tanesini yolluyor (16 Aralık 2026). Program yalnızca "zorunlu", "önerilir" ya da bir ayar adı yazan attribute'lara ihtiyaç duyar. Diğerleri isteğe bağlı. Portal listeni kaybederse bu attribute'ları **Change data selection** ile yeniden işaretle.
+Yazar portaldaki bütün attribute'ları seçti (Aralık 2026). Araç bir haftada 45 tanesini yolladı. Tablo bu 45 attribute'u ve daha önce denenip gelmeyen 14 attribute'u gösterir. Program yalnızca "zorunlu", "önerilir" ya da bir ayar adı yazan attribute'lara ihtiyaç duyar. Diğerleri isteğe bağlı. Portal listeni kaybederse bu attribute'ları **Change data selection** ile yeniden işaretle.
 
 | Attribute | Ne için | Test edilen araç yolluyor mu? |
 |---|---|---|
