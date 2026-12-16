@@ -13,17 +13,25 @@ Bilgisayardan, tarayıcıyla yap. Portal telefonda hata verebiliyor.
 1. https://www.mini.co.uk/en-gb/mymini/vehicle-overview adresini aç.
 2. MINI ID'nle giriş yap (MINI uygulamasında kullandığın hesap).
 3. Aracını bul ve **MINI CarData** bağlantısını seç.
+
+![Araç kartı ve MINI CarData bağlantısı](../img/portal-1-vehicle.png)
+
 4. **Activate now** düğmesine bas.
 5. İki pencere açılır: genel şartlar ve CarData kullanım şartları. Şartları oku ve kabul et.
 6. **Technical access to MINI CarData** bölümüne kadar in. **Create CarData Client** düğmesine bas.
 7. **Client ID** satırı çıkar. Client ID'yi kopyala ve sakla. Örnek: `1a2b3c4d-1111-2222-3333-444455556666`
 8. **Request access to CarData API** anahtarını aç. 60 saniye bekle.
 9. **CarData Stream** anahtarını aç. 60 saniye daha bekle.
+
+![Client ID satırı ve açık iki anahtar](../img/portal-2-client-id.png)
+
 10. **CarData Streaming** bölümünde **Configure data stream** düğmesine bas.
 11. Arama kutusunu kullan. Aşağıdaki tablodaki her sözcüğü ara. Yalnızca tablodaki satırları işaretle.
 12. **Show selected attributes only** anahtarına bas. Listede en az 14 satır olduğunu kontrol et.
 13. **Submit and initiate stream** düğmesine bas.
 14. Ana sayfada **Configuration status** değerinin **ready** olduğunu kontrol et.
+
+![Configuration status satırında ready yazıyor](../img/portal-3-ready.png)
 
 **Authenticate device** düğmesine şimdi basma.
 

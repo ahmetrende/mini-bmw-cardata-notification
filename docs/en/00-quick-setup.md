@@ -13,17 +13,25 @@ Use a desktop browser. The portal can fail on a phone.
 1. Open https://www.mini.co.uk/en-gb/mymini/vehicle-overview
 2. Log in with your MINI ID (the account of the MINI app).
 3. Find your car. Select **MINI CarData**.
+
+![The vehicle card and the MINI CarData link](../img/portal-1-vehicle.png)
+
 4. Press **Activate now**.
 5. Two windows open: the general terms and the CarData terms of use. Read them and accept them.
 6. Scroll to **Technical access to MINI CarData**. Press **Create CarData Client**.
 7. A line **Client ID** shows. Copy the Client ID and keep it. Example: `1a2b3c4d-1111-2222-3333-444455556666`
 8. Turn on **Request access to CarData API**. Wait 60 seconds.
 9. Turn on **CarData Stream**. Wait 60 more seconds.
+
+![The Client ID line and the two switches, both on](../img/portal-2-client-id.png)
+
 10. In the section **CarData Streaming**, press **Configure data stream**.
 11. Use the search box. Search for each word in the table below. Tick only the lines that the table names.
 12. Press **Show selected attributes only**. Check that the list has 14 lines or more.
 13. Press **Submit and initiate stream**.
 14. On the main page, check that **Configuration status** shows **ready**.
+
+![The line Configuration status shows ready](../img/portal-3-ready.png)
 
 Do **not** press **Authenticate device** now.
 

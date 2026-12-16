@@ -234,6 +234,15 @@ test('quick setup: both guides tell that the script can ask for the billing acco
   assert.match(read('docs/tr/00-hizli-kurulum.md'), /Birden fazla fatura hesabın varsa script hangisini kullanacağını da sorar\./);
 });
 
+test('quick setup: both guides show the same images, and each image file is in docs/img', () => {
+  const images = (file) => [...read(file).matchAll(/\]\(\.\.\/img\/([a-z0-9-]+\.png)\)/g)].map((m) => m[1]);
+  const en = images('docs/en/00-quick-setup.md');
+  assert.ok(en.length >= 3, 'the page has images');
+  assert.deepEqual(images('docs/tr/00-hizli-kurulum.md'), en);
+  const files = readdirSync(new URL('docs/img/', root));
+  for (const name of en) assert.ok(files.includes(name), `docs/img/${name} is missing`);
+});
+
 test('portal guide: the backup list has the numbers of rows that its first paragraph gives, in both languages', () => {
   for (const [file, start, pattern, yes] of [
     ['docs/en/02-cardata-portal.md', '## Backup: the attribute list of the tested car', /The car sent (\d+) of them in one week\. The table shows these (\d+) attributes and (\d+) attributes that the author tested before and that the car did not send\./, 'yes'],
