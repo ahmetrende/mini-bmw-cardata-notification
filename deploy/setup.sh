@@ -128,6 +128,15 @@ precheck() {
   state_set billing "$BILLING"
 }
 
+# Without the state file the script does not know an earlier setup (the file was deleted, or this is another
+# Cloud Shell). A second server would run the program a second time with the same car account.
+no_second_setup() {
+  [ "$DRY_RUN" = 1 ] && return 0
+  local old
+  old="$(gcloud projects list --filter='name=cardata-notification' --format='value(projectId)' 2>/dev/null | head -n 1 || true)"
+  [ -z "$old" ] || fail "Bu Google hesabında önceki bir kurulumun projesi var: $old. Script ikinci bir sunucu açmaz. Yeniden kurmak için önce o projeyi Google Cloud Console'da kapat." "This Google account has the project of an earlier setup: $old. The script does not create a second server. For a new setup, first shut down that project in the Google Cloud Console."
+}
+
 confirm_plan() {
   m "Script şunları açacak: 1 proje, 1 bütçe uyarısı, 1 sunucu (e2-micro, us-central1, 30 GB standart disk)." "The script will create: 1 project, 1 budget alert, 1 server (e2-micro, us-central1, 30 GB standard disk)."
   m "Bunlar Google'ın ücretsiz sınırları içinde. Sınırı aşan kullanım ücretlidir: https://cloud.google.com/free" "These are in the free limits of Google. Use above the limits costs money: https://cloud.google.com/free"
@@ -154,7 +163,18 @@ make_project() {
   run gcloud services enable compute.googleapis.com billingbudgets.googleapis.com iap.googleapis.com
 }
 
+# True when the billing account has a budget for this project. A budget names the project by its number.
+budget_exists() {
+  [ "$DRY_RUN" = 1 ] && return 1
+  local number
+  number="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)' 2>/dev/null || true)"
+  [[ "$number" =~ ^[0-9]+$ ]] || return 1
+  gcloud billing budgets list --billing-account="$BILLING" --format='value(budgetFilter.projects)' 2>/dev/null | grep -Eq "projects/$number(;|\$)"
+}
+
 make_budget() {
+  # The session can end after the budget command and before the script saves the step. Then do not make a second budget.
+  if budget_exists; then return 0; fi
   local currency amount
   currency="$(gcloud billing accounts describe "$BILLING" --format='value(currencyCode)' 2>/dev/null || true)"
   amount="$(budget_amount "$currency")"
@@ -214,15 +234,24 @@ on_server() { run gcloud compute ssh "$SERVER" --zone="$ZONE" --tunnel-through-i
 install_program() {
   [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || fail "Branch adı geçerli değil." "The branch name is not valid."
   on_server "sudo apt-get update -qq && sudo apt-get install -y -qq git"
-  on_server "test -d mini-bmw-cardata-notification || git clone -q --branch $BRANCH $REPO_URL"
+  # A clone that stopped can leave a folder without .git. Then clone again.
+  on_server "test -d mini-bmw-cardata-notification/.git || { rm -rf mini-bmw-cardata-notification && git clone -q --branch $BRANCH $REPO_URL; }"
   # Before install.sh: a time zone that the server refuses must not make a new release at each run.
   # An empty value in the state makes the script ask for the time zone again.
   on_server "sudo timedatectl set-timezone $TIMEZONE" || { state_set timezone ""; no_timezone; }
   on_server "cd mini-bmw-cardata-notification && git pull -q --ff-only && sudo env MINI_WATCH_FROM_SETUP=1 bash deploy/install.sh"
-  on_server "cd mini-bmw-cardata-notification && sudo env MINI_WATCH_DATA=/var/lib/mini-watch /usr/local/bin/node deploy/write-config.mjs $CLIENT_ID $TOPIC $LANGUAGE $TIMEZONE"
+  # The Client ID and the topic name are private. A dry run does not print them.
+  local id="$CLIENT_ID" topic="$TOPIC"
+  if [ "$DRY_RUN" = 1 ]; then id="<client-id>"; topic="<topic>"; fi
+  on_server "cd mini-bmw-cardata-notification && sudo env MINI_WATCH_DATA=/var/lib/mini-watch /usr/local/bin/node deploy/write-config.mjs $id $topic $LANGUAGE $TIMEZONE"
 }
 
 phone_step() {
+  # A dry run saves no topic name. The real run makes another name, so the person must not subscribe now.
+  if [ "$DRY_RUN" = 1 ]; then
+    m "Deneme çalıştırması: gerçek çalıştırma burada konu adını gösterir ve abone olmanı bekler." "Dry run: the real run shows the topic name here and waits until you subscribed."
+    return 0
+  fi
   m "Telefonunda ntfy uygulamasını aç. + düğmesine bas. Şu konu adını yaz ve Subscribe'a bas:" "Open the ntfy app on your phone. Press +. Type this topic name and press Subscribe:"
   printf '\n    %s\n\n' "$TOPIC"
   ask "$(m "Abone olunca Enter'a bas:" "Press Enter after you subscribed:")"
@@ -261,7 +290,7 @@ main() {
   ask_inputs
   # After a stop, the project name comes from the state file. gcloud reads the project from this variable.
   PROJECT="$(state_get project)"
-  if [ -n "$PROJECT" ]; then export CLOUDSDK_CORE_PROJECT="$PROJECT"; fi
+  if [ -n "$PROJECT" ]; then export CLOUDSDK_CORE_PROJECT="$PROJECT"; else no_second_setup; fi
   step confirm confirm_plan
   step project make_project "Proje açılıyor ve fatura hesabına bağlanıyor." "Creating the project and linking the billing account."
   step budget make_budget "Bütçe uyarısı kuruluyor." "Setting the budget alert."

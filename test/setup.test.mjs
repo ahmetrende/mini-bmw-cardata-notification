@@ -113,7 +113,10 @@ gcloud() {
     "config get-value account"*) echo "\${ACCOUNT-person@example.com}" ;;
     "billing accounts list"*) printf '%s' "$BILLING_LIST" ;;
     "billing accounts describe"*) echo "\${CURRENCY-TRY}" ;;
-    "projects describe"*|"compute instances describe"*) [ "\${HAVE-0}" = 1 ] ;;
+    "projects list"*) printf '%s' "\${OLD_PROJECT-}" ;;
+    "projects describe"*) { [ "\${HAVE-0}" = 1 ] || [ "$3" = "\${HAVE_PROJECT-none}" ]; } && echo 123456789012 ;;
+    "compute instances describe"*) [ "\${HAVE-0}" = 1 ] || [ "\${CLOUDSDK_CORE_PROJECT-}" = "\${HAVE_PROJECT-none}" ] ;;
+    "billing budgets list"*) printf '%s' "\${BUDGETS-}" ;;
     "compute firewall-rules describe allow-ssh-from-iap"*) return 1 ;;
     "compute firewall-rules describe"*) return 0 ;;
     "compute ssh"*) [ "\${TUNNEL-1}" = 1 ] && echo "IAP works" ;;
@@ -225,6 +228,83 @@ test('setup dry run: the whole script prints commands and writes no state', () =
   assert.match(run.stdout, /DRY-RUN: gcloud compute ssh cardata-server [^\n]*sudo mini-watch login/);
   assert.match(run.stdout, /DRY-RUN: gcloud compute ssh cardata-server [^\n]*sudo mini-watch ntfy-test/);
   assert.equal(run.state, '');
+});
+
+test('setup dry run: the only real gcloud commands are the 3 that read', () => {
+  const run = sh(`${FAKE}\nmain --dry-run; echo CALLS:; cat "$CALLS"`, { input: `en\n${ID}\n\n` });
+  assert.equal(run.status, 0, run.stderr);
+  const lines = calls(run).split('\n').filter(Boolean);
+  assert.ok(lines.length >= 3, 'the read commands ran');
+  for (const line of lines) assert.match(line, /^(config get-value account|billing accounts list|billing accounts describe)/);
+});
+
+test('setup dry run: the output shows no Client ID and no topic name, and the phone step does not ask', () => {
+  const run = sh(`${FAKE}\nmain --dry-run`, { input: `en\n${ID}\n\n` });
+  assert.equal(run.status, 0, run.stderr);
+  assert.ok(!run.stdout.includes(ID), 'no Client ID');
+  assert.doesNotMatch(run.stdout, /mini-[0-9a-f]{18}/, 'no topic name');
+  assert.match(run.stdout, /write-config\.mjs <client-id> <topic> en UTC/);
+  assert.match(run.stdout, /Dry run: the real run shows the topic name here/);
+  assert.doesNotMatch(run.stdout + run.stderr, /Press Enter after you subscribed/);
+});
+
+const SAVED = 'cardata-notify-abcdef';
+const STATE_OF_A_STOPPED_RUN = `printf '%s\\n' language=en client_id=${ID} timezone=UTC topic=${TOPIC} billing=0X0X0X-111111-222222 project=${SAVED} done_confirm=1 >"$MINI_WATCH_SETUP_STATE"`;
+
+test('setup resume: a new run of the whole script uses the project of the state file and creates no second project or server', () => {
+  const run = sh(`${FAKE}\n${STATE_OF_A_STOPPED_RUN}\nmain; echo CALLS:; cat "$CALLS"`, { input: '\n', env: { HAVE_PROJECT: SAVED } });
+  assert.equal(run.status, 0, run.stderr);
+  const text = calls(run);
+  assert.doesNotMatch(text, /projects create/);
+  assert.doesNotMatch(text, /compute instances create/);
+  assert.doesNotMatch(text, /projects list/, 'the script knows its project, so it does not look for an earlier setup');
+  assert.match(text, new RegExp(`billing projects link ${SAVED} `));
+  assert.deepEqual(run.state.match(/^project=.*$/gm), [`project=${SAVED}`]);
+});
+
+test('setup resume: without the state file, the project of an earlier setup stops the script before it creates a resource', () => {
+  const run = sh(`${FAKE}\n( main ) || echo "exit=$?"; echo CALLS:; cat "$CALLS"`, { input: `en\n${ID}\n\nyes\n`, env: { OLD_PROJECT: 'cardata-notify-aaaaaa' } });
+  assert.match(run.stdout, /exit=1/);
+  assert.match(run.stderr, /the project of an earlier setup: cardata-notify-aaaaaa\. The script does not create a second server\./);
+  assert.doesNotMatch(calls(run), /create|link|enable/);
+  assert.doesNotMatch(run.state, /^project=/m);
+  assert.doesNotMatch(run.stdout + run.stderr, /Type yes to continue/);
+});
+
+test('setup budget: a new run finds the budget of the project and creates no second budget', () => {
+  const code = `${FAKE}\nLANGUAGE=en; BILLING=0X0X0X-111111-222222; PROJECT=${SAVED}; make_budget; echo CALLS:; cat "$CALLS"`;
+  const have = sh(code, { env: { HAVE_PROJECT: SAVED, BUDGETS: 'projects/999999999999\nprojects/123456789012' } });
+  assert.equal(have.status, 0, have.stderr);
+  assert.doesNotMatch(calls(have), /budgets create/);
+  const other = sh(code, { env: { HAVE_PROJECT: SAVED, BUDGETS: 'projects/1234567890123' } });
+  assert.equal(calls(other).match(/budgets create/g).length, 1, 'the budget of another project does not count');
+});
+
+test('setup install: a folder without .git is not a repo, so the server clones again', () => {
+  const run = sh(`${FAKE}\nLANGUAGE=en; CLIENT_ID=${ID}; TOPIC=${TOPIC}; TIMEZONE=UTC; install_program; echo CALLS:; cat "$CALLS"`);
+  assert.match(calls(run), /test -d mini-bmw-cardata-notification\/\.git \|\| \{ rm -rf mini-bmw-cardata-notification && git clone -q --branch main /);
+});
+
+test('setup login: when the login command fails, the script tells that the code is valid for 5 minutes and the step stays open', () => {
+  const run = sh(`${FAKE}\ngcloud() { echo "$*" >>"$CALLS"; case "$*" in *"mini-watch login"*) return 1 ;; esac; }\nLANGUAGE=en; ( step login login_step ) || echo "exit=$?"; echo "done=[$(state_get done_login)]"; echo CALLS:; cat "$CALLS"`);
+  assert.match(run.stdout, /exit=1\ndone=\[\]/);
+  assert.match(run.stderr, /The login did not finish\. The code is valid for 5 minutes\./);
+  assert.match(calls(run), /--tunnel-through-iap --quiet --command=sudo mini-watch login/);
+});
+
+test('setup start: when no "Subscribed" line comes, the script names the portal switches, does not run doctor and the step stays open', () => {
+  const run = sh(`${FAKE}\ngcloud() { echo "$*" >>"$CALLS"; case "$*" in *"Subscribed: "*) return 1 ;; esac; }\nLANGUAGE=en; ( step start start_service ) || echo "exit=$?"; echo "done=[$(state_get done_start)]"; echo CALLS:; cat "$CALLS"`);
+  assert.match(run.stdout, /exit=1\ndone=\[\]/);
+  assert.match(run.stderr, /The service did not connect to the stream\. Check that the two switches in the portal are on\./);
+  assert.doesNotMatch(calls(run), /mini-watch doctor/);
+});
+
+test('setup start: the order is start, wait for "Subscribed", then doctor', () => {
+  const run = sh(`${FAKE}\nLANGUAGE=en; step start start_service; echo "done=[$(state_get done_start)]"; echo CALLS:; cat "$CALLS"`);
+  const lines = calls(run).split('\n');
+  const at = (text) => lines.findIndex((line) => line.includes(text));
+  assert.ok(at('systemctl restart mini-watch') > -1 && at('systemctl restart mini-watch') < at('Subscribed: ') && at('Subscribed: ') < at('mini-watch doctor'));
+  assert.match(run.stdout, /done=\[1\]/);
 });
 
 test('setup: each Turkish message has an English message, and no step asks for a password or a card', () => {

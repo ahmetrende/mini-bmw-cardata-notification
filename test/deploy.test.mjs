@@ -229,6 +229,11 @@ test('quick setup: both guides tell what the budget alert does', () => {
   assert.match(read('docs/tr/00-hizli-kurulum.md'), /Maliyet sınıra yaklaşırsa Google sana e-posta atar\. Uyarı harcamayı durdurmaz\./);
 });
 
+test('quick setup: both guides tell that the script can ask for the billing account', () => {
+  assert.match(read('docs/en/00-quick-setup.md'), /If you have more than one billing account, the script also asks which one to use\./);
+  assert.match(read('docs/tr/00-hizli-kurulum.md'), /Birden fazla fatura hesabın varsa script hangisini kullanacağını da sorar\./);
+});
+
 test('portal guide: the backup list has the numbers of rows that its first paragraph gives, in both languages', () => {
   for (const [file, start, pattern, yes] of [
     ['docs/en/02-cardata-portal.md', '## Backup: the attribute list of the tested car', /The car sent (\d+) of them in one week\. The table shows these (\d+) attributes and (\d+) attributes that the author tested before and that the car did not send\./, 'yes'],

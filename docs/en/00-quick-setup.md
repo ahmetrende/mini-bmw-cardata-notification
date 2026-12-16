@@ -63,7 +63,7 @@ You type the topic name in Part 3. The script makes the name.
 bash deploy/setup.sh
 ```
 
-5. Answer the questions: the language, the Client ID and the time zone.
+5. Answer the questions: the language, the Client ID and the time zone. If you have more than one billing account, the script also asks which one to use.
 6. The script shows what it will create. Read the list. The budget alert is free. Google sends you an e-mail when the cost comes near the limit. The alert does not stop the cost. Type `yes` and press Enter.
 7. The script creates the project, the budget alert and the server. Each step shows a title that starts with `==>`. Wait until the script asks again.
 8. The script shows a topic name. In the ntfy app, press **+**, type the name, keep the server `ntfy.sh` and press **Subscribe**. Then press Enter in the terminal.

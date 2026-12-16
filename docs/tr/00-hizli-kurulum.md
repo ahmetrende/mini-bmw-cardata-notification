@@ -63,7 +63,7 @@ Konu adını 3. bölümde yazacaksın. Adı script üretir.
 bash deploy/setup.sh
 ```
 
-5. Soruları cevapla: dil, Client ID ve saat dilimi.
+5. Soruları cevapla: dil, Client ID ve saat dilimi. Birden fazla fatura hesabın varsa script hangisini kullanacağını da sorar.
 6. Script neleri açacağını gösterir. Listeyi oku. Bütçe uyarısı ücretsizdir. Maliyet sınıra yaklaşırsa Google sana e-posta atar. Uyarı harcamayı durdurmaz. `evet` yaz ve Enter'a bas.
 7. Script projeyi, bütçe uyarısını ve sunucuyu açar. Her adım `==>` ile başlayan bir başlık yazar. Script yeniden soru sorana kadar bekle.
 8. Script bir konu adı gösterir. ntfy uygulamasında **+** düğmesine bas, adı yaz, sunucu `ntfy.sh` kalsın, **Subscribe** düğmesine bas. Sonra terminalde Enter'a bas.
