@@ -58,7 +58,8 @@ test('setup: bash accepts the file', () => {
 });
 
 test('setup state: a value survives, the last write wins, the file is private', () => {
-  const run = sh('state_set project p1; state_set project p2; state_set topic t; state_get project');
+  // umask 022: the private mode must come from the script, not from the settings of the person.
+  const run = sh('umask 022; state_set project p1; state_set project p2; state_set topic t; state_get project');
   assert.equal(run.stdout.trim(), 'p2');
   assert.equal(run.mode, 0o600);
   assert.equal(sh('state_get nothing; echo end').stdout.trim(), 'end');
@@ -79,7 +80,7 @@ test('setup client id: spaces and quotes are removed, a wrong value is asked aga
 
 test('setup topic and budget: a random topic of 23 characters, a known amount for 4 currencies', () => {
   assert.match(sh('new_topic').stdout, /^mini-[0-9a-f]{18}$/);
-  assert.equal(sh('budget_amount TRY; budget_amount USD; budget_amount JPY; echo end').stdout, '45\n1\n\nend\n');
+  assert.equal(sh('budget_amount TRY; budget_amount USD; budget_amount EUR; budget_amount GBP; budget_amount JPY; echo end').stdout, '45\n1\n1\n1\n\nend\n');
 });
 
 test('setup dry run: run prints the command and exists is false', () => {
@@ -153,6 +154,10 @@ test('setup firewall: the public rules are deleted only after the tunnel works',
   const ok = sh(`${FAKE}\nLANGUAGE=en; close_firewall; echo CALLS:; cat "$CALLS"`);
   assert.match(calls(ok), /firewall-rules create allow-ssh-from-iap[^\n]*35\.235\.240\.0\/20/);
   assert.match(calls(ok), /firewall-rules delete default-allow-ssh/);
+  const lines = calls(ok).split('\n');
+  const at = (text) => lines.findIndex((line) => line.includes(text));
+  assert.ok(at('firewall-rules create allow-ssh-from-iap') < at('compute ssh'), 'the tunnel needs the IAP rule, so the rule comes first');
+  assert.ok(at('compute ssh') < at('firewall-rules delete default-allow-ssh'), 'the tunnel test comes before the first delete');
   const bad = sh(`${FAKE}\nTUNNEL=0; LANGUAGE=en; (close_firewall) || true; echo CALLS:; cat "$CALLS"`);
   assert.doesNotMatch(calls(bad), /firewall-rules delete/);
   assert.match(calls(bad), /compute ssh/, 'the tunnel was tried');
@@ -265,6 +270,8 @@ test('setup precheck: without the gcloud tool it stops with one line', () => {
 test('setup install: the server gets git, the repo, install.sh and the 4 values through the helper', () => {
   const run = sh(`${FAKE}\nLANGUAGE=tr; CLIENT_ID=${ID}; TOPIC=${TOPIC}; TIMEZONE=Europe/Istanbul; install_program; echo CALLS:; cat "$CALLS"`);
   const text = calls(run);
+  assert.match(text, /sudo apt-get install -y -qq git/);
+  assert.match(text, /git clone -q --branch main https:\/\/github\.com\/ahmetrende\/mini-bmw-cardata-notification\.git/);
   assert.match(text, /sudo env MINI_WATCH_FROM_SETUP=1 bash deploy\/install\.sh/, 'install.sh knows that the setup script runs it');
   assert.match(text, new RegExp(`write-config\\.mjs ${ID} ${TOPIC} tr Europe/Istanbul`));
   assert.match(text, /timedatectl set-timezone Europe\/Istanbul/);
@@ -411,7 +418,10 @@ test('setup start: the order is start, wait for "Subscribed", then doctor', () =
 
 test('setup: each Turkish message has an English message, and no step asks for a password or a card', () => {
   const source = readFileSync(setup, 'utf8');
-  for (const line of source.split('\n').filter((text) => /^\s*(m|fail) "/.test(text))) assert.match(line, /^\s*(m|fail) "[^"]+" "[^"]+"/, line);
+  // Each call of m or fail, also in the middle of a line: `... || fail "..." "..."` and `ask "$(m "..." "...")"`.
+  const messages = [...source.matchAll(/(?<![\w$-])(?:m|fail) "([^"]*)"(?: "([^"]*)")?/g)];
+  assert.ok(messages.length >= 30, 'the pattern finds the messages');
+  for (const [text, turkish, english] of messages) assert.ok(turkish && english, text);
   assert.doesNotMatch(source, /read -s/, 'no hidden input');
   for (const line of source.split('\n').filter((text) => /\bask "/.test(text))) assert.doesNotMatch(line, /password|parola|şifre|card|kart|code|kod/i, line);
 });
@@ -420,9 +430,11 @@ test('setup install: the server clones the main branch, or the branch of MINI_WA
   const code = `${FAKE}\nLANGUAGE=tr; CLIENT_ID=${ID}; TOPIC=${TOPIC}; TIMEZONE=Europe/Istanbul; install_program; echo CALLS:; cat "$CALLS"`;
   assert.match(calls(sh(code)), /git clone -q --branch main https:\/\/github\.com\/ahmetrende\/mini-bmw-cardata-notification\.git/);
   assert.match(calls(sh(code, { env: { MINI_WATCH_SETUP_BRANCH: 'setup-script' } })), /git clone -q --branch setup-script https:/);
-  const bad = sh(code, { env: { MINI_WATCH_SETUP_BRANCH: 'x; rm -rf y' } });
+  // The calls print at the end, also after a stop. Without that, the test sees no call and proves nothing.
+  const bad = sh(`${FAKE}\ntrap 'echo CALLS:; cat "$CALLS"' EXIT\nLANGUAGE=en; CLIENT_ID=${ID}; TOPIC=${TOPIC}; TIMEZONE=UTC; install_program`, { env: { MINI_WATCH_SETUP_BRANCH: 'x; rm -rf y' } });
   assert.equal(bad.status, 1);
-  assert.doesNotMatch(bad.stdout, /git clone/);
+  assert.match(bad.stderr, /^STOPPED: The branch name is not valid\./);
+  assert.equal(calls(bad), '', 'no command goes to the server');
 });
 
 test('setup input: when the input ends, the script stops and does not ask again without end', () => {
