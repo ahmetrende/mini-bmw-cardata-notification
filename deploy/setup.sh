@@ -53,6 +53,11 @@ step() {
 
 clean_id() { printf '%s' "$1" | tr -d ' "'"'"'\r\n\t'; }
 valid_client_id() { [[ "$1" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; }
+# A value from the state file gets the same check as a new value. A value with a wrong form counts as no value.
+valid_timezone() { [[ "$1" =~ ^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$ ]]; }
+valid_topic() { [[ "$1" =~ ^mini-[0-9a-f]{18}$ ]]; }
+valid_project() { [[ "$1" =~ ^cardata-notify-[0-9a-f]{6}$ ]]; }
+valid_billing() { [[ "$1" =~ ^[0-9A-Za-z]{6}(-[0-9A-Za-z]{6}){2}$ ]]; }
 # Random hex text, 2 characters for each byte. No openssl: /dev/urandom and od are on each Linux and macOS.
 random_hex() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
 new_topic() { printf 'mini-%s' "$(random_hex 9)"; }
@@ -82,21 +87,24 @@ no_timezone() { fail "Saat dilimi bulunamadı: $TIMEZONE. Örnek: Europe/Istanbu
 ask_inputs() {
   ask_client_id
   TIMEZONE="$(state_get timezone)"
-  if [ -z "$TIMEZONE" ]; then
+  if ! valid_timezone "$TIMEZONE"; then
     local default=UTC
     [ "$LANGUAGE" = tr ] && default=Europe/Istanbul
     ask "$(m "Saat dilimi [$default]:" "Time zone [$default]:")"
     TIMEZONE="$ANSWER"
-    [[ "$TIMEZONE" =~ ^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$ ]] || TIMEZONE="$default"
+    valid_timezone "$TIMEZONE" || TIMEZONE="$default"
     # A name with the right form can be wrong ("Istanbul"). Find that here, before the script creates a resource.
     if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$TIMEZONE" ]; then no_timezone; fi
     state_set timezone "$TIMEZONE"
   fi
   TOPIC="$(state_get topic)"
-  if [ -z "$TOPIC" ]; then
+  if ! valid_topic "$TOPIC"; then
+    # The server and the phone can have the name of an earlier run. A new name must go to the two of them and to the service.
+    local name
+    if [ -n "$TOPIC" ]; then for name in install phone start; do state_set "done_$name" ""; done; fi
     TOPIC="$(new_topic)"
     # A failed command in $( ) does not stop the script. A short topic name is easy to guess, so check it here.
-    [[ "$TOPIC" =~ ^mini-[0-9a-f]{18}$ ]] || fail "Rastgele konu adı üretilemedi." "The script could not make a random topic name."
+    valid_topic "$TOPIC" || fail "Rastgele konu adı üretilemedi." "The script could not make a random topic name."
     state_set topic "$TOPIC"
   fi
 }
@@ -107,7 +115,7 @@ precheck() {
   have gcloud || fail "gcloud bulunamadı. Bu komutu Google Cloud Shell'de çalıştır." "gcloud was not found. Run this command in Google Cloud Shell."
   [ -n "$(gcloud config get-value account 2>/dev/null)" ] || fail "Google hesabı görünmüyor. Cloud Shell'de Authorize düğmesine bas." "No Google account. Press Authorize in Cloud Shell."
   BILLING="$(state_get billing)"
-  [ -n "$BILLING" ] && return 0
+  valid_billing "$BILLING" && return 0
   local list count
   list="$(gcloud billing accounts list --filter=open=true --format='value(name.basename())' 2>/dev/null || true)"
   count="$(printf '%s' "$list" | grep -c . || true)"
@@ -137,6 +145,14 @@ no_second_setup() {
   [ -z "$old" ] || fail "Bu Google hesabında önceki bir kurulumun projesi var: $old. Script ikinci bir sunucu açmaz. Yeniden kurmak için önce o projeyi Google Cloud Console'da kapat." "This Google account has the project of an earlier setup: $old. The script does not create a second server. For a new setup, first shut down that project in the Google Cloud Console."
 }
 
+# Without a project name, the resources of the done steps are not in the project that the script creates now.
+# So each step runs again.
+forget_steps() {
+  [ "$DRY_RUN" = 1 ] && return 0
+  [ -f "$STATE" ] || return 0
+  (umask 077; { grep -v '^done_' "$STATE" || true; } >"$STATE.new"; mv "$STATE.new" "$STATE")
+}
+
 confirm_plan() {
   m "Script şunları açacak: 1 proje, 1 bütçe uyarısı, 1 sunucu (e2-micro, us-central1, 30 GB standart disk)." "The script will create: 1 project, 1 budget alert, 1 server (e2-micro, us-central1, 30 GB standard disk)."
   m "Bunlar Google'ın ücretsiz sınırları içinde. Sınırı aşan kullanım ücretlidir: https://cloud.google.com/free" "These are in the free limits of Google. Use above the limits costs money: https://cloud.google.com/free"
@@ -151,13 +167,26 @@ confirm_plan() {
 }
 
 make_project() {
-  # Save the name first. If the session ends during the create, the next run uses the same name.
-  if [ -z "$PROJECT" ]; then
-    PROJECT="cardata-notify-$(random_hex 3)"
-    [[ "$PROJECT" =~ ^cardata-notify-[0-9a-f]{6}$ ]] || fail "Rastgele proje adı üretilemedi." "The script could not make a random project name."
-    state_set project "$PROJECT"
-  fi
-  exists gcloud projects describe "$PROJECT" || run gcloud projects create "$PROJECT" --name=cardata-notification
+  local try errors
+  errors="$(mktemp)"
+  for try in 1 2 3; do
+    # Save the name first. If the session ends during the create, the next run uses the same name.
+    if [ -z "$PROJECT" ]; then
+      PROJECT="cardata-notify-$(random_hex 3)"
+      [[ "$PROJECT" =~ ^cardata-notify-[0-9a-f]{6}$ ]] || fail "Rastgele proje adı üretilemedi." "The script could not make a random project name."
+      state_set project "$PROJECT"
+    fi
+    if exists gcloud projects describe "$PROJECT" || run gcloud projects create "$PROJECT" --name=cardata-notification 2>"$errors"; then break; fi
+    # A project of another Google account can have this name. Only then does the script make a new name, 3 times at most.
+    # After each other error the project can exist, so the name stays in the state file.
+    if [ "$try" = 3 ] || ! grep -q 'already in use' "$errors"; then
+      cat "$errors" >&2
+      rm -f "$errors"
+      return 1
+    fi
+    PROJECT=""
+  done
+  rm -f "$errors"
   export CLOUDSDK_CORE_PROJECT="$PROJECT"
   run gcloud billing projects link "$PROJECT" --billing-account="$BILLING"
   run gcloud config set project "$PROJECT"
@@ -285,16 +314,25 @@ test_notification() {
   m "Gelmediyse telefon ayarlarında ntfy bildirimlerini aç ve şunu çalıştır: bash deploy/setup.sh" "If it did not arrive, turn on the ntfy notifications in the phone settings and run: bash deploy/setup.sh"
 }
 
+# The ERR trap also runs in a subshell, for example in $( ). There it prints nothing.
+# The main shell sees the failure and prints the message one time.
+stopped() {
+  [ "$BASH_SUBSHELL" = 0 ] || return 0
+  m "DURDU: bir komut hata verdi. Hata satırı yukarıda." "STOPPED: a command failed. The error line is above." >&2
+  m "Devam etmek için aynı komutu yeniden çalıştır: bash deploy/setup.sh" "To continue, run the same command again: bash deploy/setup.sh" >&2
+}
+
 main() {
   if [ "${1:-}" = "--dry-run" ]; then DRY_RUN=1; fi
   set -E
-  trap 'm "DURDU: bir komut hata verdi. Hata satırı yukarıda." "STOPPED: a command failed. The error line is above." >&2; m "Devam etmek için aynı komutu yeniden çalıştır: bash deploy/setup.sh" "To continue, run the same command again: bash deploy/setup.sh" >&2' ERR
+  trap stopped ERR
   ask_language
   precheck
   ask_inputs
   # After a stop, the project name comes from the state file. gcloud reads the project from this variable.
   PROJECT="$(state_get project)"
-  if [ -n "$PROJECT" ]; then export CLOUDSDK_CORE_PROJECT="$PROJECT"; else no_second_setup; fi
+  valid_project "$PROJECT" || PROJECT=""
+  if [ -n "$PROJECT" ]; then export CLOUDSDK_CORE_PROJECT="$PROJECT"; else no_second_setup; forget_steps; fi
   step confirm confirm_plan
   step project make_project "Proje açılıyor ve fatura hesabına bağlanıyor." "Creating the project and linking the billing account."
   step budget make_budget "Bütçe uyarısı kuruluyor." "Setting the budget alert."

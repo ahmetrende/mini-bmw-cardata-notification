@@ -195,11 +195,64 @@ main`, { input: `en\n${ID}\n\nyes\n` });
   assert.doesNotMatch(run.state, /^done_server=1$/m);
 });
 
+test('setup: when a command in $( ) fails, the whole script prints one STOPPED line', () => {
+  const run = sh(`${FAKE}\nrandom_hex() { return 1; }\nmain; echo after`, { input: `en\n${ID}\n\n` });
+  assert.notEqual(run.status, 0);
+  assert.deepEqual(run.stderr.match(/^STOPPED: .*$/gm), ['STOPPED: The script could not make a random topic name.']);
+  assert.ok(!run.stdout.includes('after'));
+});
+
 test('setup project: when the system gives no random value, no project is created', () => {
   const run = sh(`${FAKE}\nrandom_hex() { return 1; }; LANGUAGE=en; BILLING=0X0X0X-111111-222222; (make_project) || true; echo CALLS:; cat "$CALLS"`);
   assert.match(run.stderr, /STOPPED: /);
   assert.doesNotMatch(calls(run), /projects create/);
   assert.doesNotMatch(run.state, /^project=/m);
+});
+
+// The text that gcloud prints when a project of another Google account has the name (read in the source of gcloud, 2026-12-16).
+const TAKEN = 'ERROR: (gcloud.projects.create) Project creation failed. The project ID you specified is already in use by another project. Please try an alternative ID.';
+// A gcloud that finds no project and does `create` for each try of `projects create`. The calls print at the end, also after a stop.
+const projectRun = (create) => sh(`${FAKE}
+N=0
+gcloud() {
+  echo "$*" >>"$CALLS"
+  case "$*" in
+    "projects describe"*) return 1 ;;
+    "projects create"*) N=$((N + 1)); ${create} ;;
+  esac
+}
+trap 'echo CALLS:; cat "$CALLS"' EXIT
+LANGUAGE=en; BILLING=0X0X0X-111111-222222; make_project; echo after`);
+const created = (run) => [...calls(run).matchAll(/^projects create (\S+) /gm)].map((match) => match[1]);
+
+test('setup project: when another account has the project name, the script creates the project with a new name', () => {
+  const run = projectRun(`[ "$N" -ge 2 ] || { echo "${TAKEN}" >&2; return 1; }`);
+  assert.equal(run.status, 0, run.stderr);
+  const names = created(run);
+  assert.equal(names.length, 2);
+  assert.match(names[1], /^cardata-notify-[0-9a-f]{6}$/);
+  assert.notEqual(names[1], names[0]);
+  assert.deepEqual(run.state.match(/^project=.*$/gm), [`project=${names[1]}`], 'the next run uses the new name');
+  assert.match(calls(run), new RegExp(`^billing projects link ${names[1]} `, 'm'));
+  assert.doesNotMatch(run.stderr, /already in use/, 'no error text for a problem that the script solved');
+});
+
+test('setup project: when 3 names in a row belong to another account, the script stops and shows the error text one time', () => {
+  const run = projectRun(`echo "${TAKEN}" >&2; return 1`);
+  assert.notEqual(run.status, 0);
+  assert.equal(created(run).length, 3);
+  assert.equal(run.stderr.split('already in use').length - 1, 1);
+  assert.doesNotMatch(calls(run), /billing projects link/);
+  assert.ok(!run.stdout.includes('after'));
+});
+
+test('setup project: after another error of the create command, the script shows the error text, tries no new name and keeps the name', () => {
+  const run = projectRun('echo "ERROR: the quota is full" >&2; return 1');
+  assert.notEqual(run.status, 0);
+  const names = created(run);
+  assert.equal(names.length, 1);
+  assert.match(run.stderr, /ERROR: the quota is full/);
+  assert.deepEqual(run.state.match(/^project=.*$/gm), [`project=${names[0]}`]);
 });
 
 test('setup precheck: without the gcloud tool it stops with one line', () => {
@@ -269,6 +322,55 @@ test('setup resume: without the state file, the project of an earlier setup stop
   assert.doesNotMatch(calls(run), /create|link|enable/);
   assert.doesNotMatch(run.state, /^project=/m);
   assert.doesNotMatch(run.stdout + run.stderr, /Type yes to continue/);
+});
+
+// The state file of an earlier run. A value can be wrong: the person changed the file, or a write failed.
+const stateFile = (lines) => `printf '%s\\n' ${lines.map((line) => `'${line}'`).join(' ')} >"$MINI_WATCH_SETUP_STATE"`;
+
+test('setup state: a time zone with a wrong form is ignored, and the script asks again', () => {
+  const run = sh(`${stateFile([`client_id=${ID}`, 'timezone=UTC; touch x', `topic=${TOPIC}`])}\nLANGUAGE=en; ask_inputs; echo "TZ=[$TIMEZONE]"`, { input: 'UTC\n' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /TZ=\[UTC\]/);
+  assert.deepEqual(run.state.match(/^timezone=.*$/gm), ['timezone=UTC']);
+});
+
+test('setup state: a topic name with a wrong form is ignored, and the install, phone and start steps run again with a new name', () => {
+  const state = stateFile([`client_id=${ID}`, 'timezone=UTC', 'topic=mini-x; touch x', 'done_install=1', 'done_phone=1', 'done_login=1', 'done_start=1']);
+  const run = sh(`${state}\nLANGUAGE=en; ask_inputs; echo "TOPIC=[$TOPIC]"\nfor name in install phone login start; do echo "$name=[$(state_get done_$name)]"; done`);
+  assert.equal(run.status, 0, run.stderr);
+  const topic = /TOPIC=\[(mini-[0-9a-f]{18})\]/.exec(run.stdout)?.[1];
+  assert.ok(topic, run.stdout);
+  assert.deepEqual(run.state.match(/^topic=.*$/gm), [`topic=${topic}`]);
+  assert.match(run.stdout, /install=\[\]\nphone=\[\]\nlogin=\[1\]\nstart=\[\]\n/, 'the server gets the new name, the person subscribes to it, the service starts with it');
+});
+
+test('setup state: a billing account with a wrong form is ignored, and the script finds the account again', () => {
+  const run = sh(`${FAKE}\n${stateFile(['billing=not an account'])}\nLANGUAGE=en; precheck; echo "B=[$BILLING]"`);
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /B=\[0X0X0X-111111-222222\]/);
+  assert.deepEqual(run.state.match(/^billing=.*$/gm), ['billing=0X0X0X-111111-222222']);
+});
+
+const STATE_WITH_A_FOREIGN_PROJECT = stateFile(['language=en', `client_id=${ID}`, 'timezone=UTC', `topic=${TOPIC}`, 'billing=0X0X0X-111111-222222', 'project=some-other-project', 'done_confirm=1', 'done_project=1', 'done_budget=1', 'done_server=1']);
+
+test('setup state: a project name that the script did not make is ignored, and each step runs again for a new project', () => {
+  const run = sh(`${FAKE}\n${STATE_WITH_A_FOREIGN_PROJECT}\nmain; echo CALLS:; cat "$CALLS"`, { input: 'yes\n\n' });
+  assert.equal(run.status, 0, run.stderr);
+  const text = calls(run);
+  const name = /^projects create (cardata-notify-[0-9a-f]{6}) /m.exec(text)?.[1];
+  assert.ok(name, 'the script creates a project with a name that it made');
+  assert.doesNotMatch(text, /some-other-project/);
+  assert.match(text, /^billing budgets create /m, 'the new project gets a budget alert');
+  assert.match(text, /^compute instances create cardata-server /m, 'the new project gets a server');
+  assert.match(run.stdout, /The script will create: 1 project/, 'the person agrees again before the script creates a resource');
+  assert.deepEqual(run.state.match(/^project=.*$/gm), [`project=${name}`]);
+});
+
+test('setup state: with a project name that the script did not make, the project of an earlier setup stops the script', () => {
+  const run = sh(`${FAKE}\n${STATE_WITH_A_FOREIGN_PROJECT}\n( main ) || echo "exit=$?"; echo CALLS:; cat "$CALLS"`, { input: 'yes\n\n', env: { OLD_PROJECT: 'cardata-notify-aaaaaa' } });
+  assert.match(run.stdout, /exit=1/);
+  assert.match(run.stderr, /the project of an earlier setup: cardata-notify-aaaaaa\./);
+  assert.doesNotMatch(calls(run), /create|link|enable|compute/);
 });
 
 test('setup budget: a new run finds the budget of the project and creates no second budget', () => {
