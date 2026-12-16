@@ -234,6 +234,11 @@ test('quick setup: both guides tell that the script can ask for the billing acco
   assert.match(read('docs/tr/00-hizli-kurulum.md'), /Birden fazla fatura hesabın varsa script hangisini kullanacağını da sorar\./);
 });
 
+test('quick setup: both guides tell the person to trust the repository in Cloud Shell', () => {
+  assert.match(read('docs/en/00-quick-setup.md'), /Then Cloud Shell asks if you trust this repository\. Confirm that you trust it\./);
+  assert.match(read('docs/tr/00-hizli-kurulum.md'), /Cloud Shell sonra bu depoya güvenip güvenmediğini sorar\. Güvendiğini onayla\./);
+});
+
 test('quick setup: both guides show the same images, and each image file is in docs/img', () => {
   const images = (file) => [...read(file).matchAll(/\]\(\.\.\/img\/([a-z0-9-]+\.png)\)/g)].map((m) => m[1]);
   const en = images('docs/en/00-quick-setup.md');

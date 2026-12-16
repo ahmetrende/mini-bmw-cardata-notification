@@ -64,7 +64,7 @@ Konu adını 3. bölümde yazacaksın. Adı script üretir.
 
 [![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/ahmetrende/mini-bmw-cardata-notification&cloudshell_git_branch=main&show=terminal)
 
-3. İlk açılışta bir karşılama penceresi çıkar. **Devam** düğmesine bas. Başka bir pencere izin isterse **Authorize** düğmesine bas.
+3. İlk açılışta bir karşılama penceresi çıkar. **Devam** düğmesine bas. Cloud Shell sonra bu depoya güvenip güvenmediğini sorar. Güvendiğini onayla. Güvenmezsen Cloud Shell geçici bir ortam açar. Bu ortam Google hesabını kullanamaz ve script durur. Bir pencere izin isterse **Authorize** düğmesine bas. Bu pencere script başlarken de çıkabilir.
 
 ![Cloud Shell karşılama penceresi ve Devam düğmesi](../img/cloud-1-welcome.png)
 

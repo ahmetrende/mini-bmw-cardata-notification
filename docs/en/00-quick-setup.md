@@ -64,7 +64,7 @@ You type the topic name in Part 3. The script makes the name.
 
 [![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/ahmetrende/mini-bmw-cardata-notification&cloudshell_git_branch=main&show=terminal)
 
-3. At the first start, a welcome window shows. Press **Continue** (**Devam** in the picture). If another window asks for permission, press **Authorize**.
+3. At the first start, a welcome window shows. Press **Continue** (**Devam** in the picture). Then Cloud Shell asks if you trust this repository. Confirm that you trust it. If you do not, Cloud Shell opens a temporary environment. That environment cannot use your Google account, and the script stops. If a window asks for permission, press **Authorize**. This window can also show when the script starts.
 
 ![The welcome window of Cloud Shell and its Continue button](../img/cloud-1-welcome.png)
 
