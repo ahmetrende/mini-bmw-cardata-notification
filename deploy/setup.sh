@@ -141,12 +141,13 @@ confirm_plan() {
   m "Script şunları açacak: 1 proje, 1 bütçe uyarısı, 1 sunucu (e2-micro, us-central1, 30 GB standart disk)." "The script will create: 1 project, 1 budget alert, 1 server (e2-micro, us-central1, 30 GB standard disk)."
   m "Bunlar Google'ın ücretsiz sınırları içinde. Sınırı aşan kullanım ücretlidir: https://cloud.google.com/free" "These are in the free limits of Google. Use above the limits costs money: https://cloud.google.com/free"
   m "Bütçe uyarısı ücretsizdir. Maliyet sınıra yaklaşırsa Google sana e-posta atar. Uyarı harcamayı durdurmaz." "The budget alert is free. Google sends you an e-mail when the cost comes near the limit. The alert does not stop the cost."
+  m "Script sunucuyu internete kapatır: SSH yalnız Google'ın IAP tüneliyle çalışır. Script 3 varsayılan firewall kuralını siler." "The script closes the server to the internet: SSH works only through the IAP tunnel of Google. It deletes the 3 default firewall rules."
   if [ "$DRY_RUN" = 1 ]; then return 0; fi
-  local word answer
-  word="$(m evet yes)"
+  local answer
   ask "$(m "Devam etmek için evet yaz:" "Type yes to continue:")"
-  answer="$ANSWER"
-  [ "$answer" = "$word" ] || fail "Onay gelmedi. Hiçbir şey açılmadı." "No confirmation. Nothing was created."
+  # Capital letters and spaces are not an error of the person. The two words confirm in each language.
+  answer="$(printf '%s' "$ANSWER" | tr '[:upper:]' '[:lower:]' | tr -d ' \t')"
+  [ "$answer" = evet ] || [ "$answer" = yes ] || fail "Onay gelmedi. Hiçbir şey açılmadı." "No confirmation. Nothing was created."
 }
 
 make_project() {
@@ -180,9 +181,10 @@ make_budget() {
   amount="$(budget_amount "$currency")"
   if [ -z "$amount" ]; then
     ask "$(m "Bütçe uyarısı tutarı ($currency), yaklaşık 1 USD karşılığı:" "Budget alert amount ($currency), about 1 USD:")"
-    amount="${ANSWER//[^0-9]/}"
+    # Only digits. "1.5" must not become 15.
+    amount="$ANSWER"
   fi
-  [ -n "$amount" ] || fail "Tutar bir sayı olmalı." "The amount must be a number."
+  [[ "$amount" =~ ^[1-9][0-9]*$ ]] || fail "Tutar bir tam sayı olmalı." "The amount must be a whole number."
   # Google refuses this command for about 3 minutes after it creates a project (seen on 2026-12-16). So try again.
   local try errors
   errors="$(mktemp)"
@@ -277,6 +279,8 @@ start_service() {
 test_notification() {
   m "==> Deneme bildirimi yollanıyor." "==> Sending a test notification."
   on_server "sudo mini-watch ntfy-test"
+  # A dry run sends nothing, so it must not tell that a notification went to the phone.
+  if [ "$DRY_RUN" = 1 ]; then return 0; fi
   m "Telefonuna bir deneme bildirimi gitti. Geldiyse kurulum bitti." "A test notification went to your phone. If it arrived, the setup is done."
   m "Gelmediyse telefon ayarlarında ntfy bildirimlerini aç ve şunu çalıştır: bash deploy/setup.sh" "If it did not arrive, turn on the ntfy notifications in the phone settings and run: bash deploy/setup.sh"
 }

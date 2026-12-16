@@ -418,3 +418,42 @@ test('setup budget: the script shows the error text of gcloud one time, and only
   assert.equal(later.status, 0);
   assert.doesNotMatch(later.stderr + later.stdout, /NOT_READY/);
 });
+
+test('setup dry run: the end does not tell that a test notification went to the phone', () => {
+  const run = sh(`${FAKE}\nmain --dry-run`, { input: `en\n${ID}\n\n` });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /DRY-RUN: gcloud compute ssh cardata-server [^\n]*sudo mini-watch ntfy-test/);
+  assert.doesNotMatch(run.stdout, /A test notification went to your phone/);
+});
+
+test('setup confirmation: yes and evet confirm in each language, with capital letters or spaces', () => {
+  for (const [language, input] of [['en', 'Yes\n'], ['en', ' YES \n'], ['tr', 'Evet\n'], ['tr', 'EVET\n'], ['tr', 'yes\n'], ['en', 'evet\n']]) {
+    const run = sh(`LANGUAGE=${language}; confirm_plan; echo after`, { input });
+    assert.match(run.stdout, /after/, `${language} ${JSON.stringify(input)}`);
+  }
+  for (const input of ['\n', 'no\n', 'y\n', 'yes please\n']) {
+    const run = sh('LANGUAGE=en; confirm_plan; echo after', { input });
+    assert.doesNotMatch(run.stdout, /after/, JSON.stringify(input));
+  }
+});
+
+test('setup confirmation: the list names the firewall change', () => {
+  const run = sh('LANGUAGE=en; DRY_RUN=1; confirm_plan');
+  assert.match(run.stdout, /SSH works only through the IAP tunnel of Google\. It deletes the 3 default firewall rules\./);
+});
+
+test('setup budget: for a currency that the script does not know, only a whole number is an amount', () => {
+  const code = `${FAKE}\nLANGUAGE=en; BILLING=b; PROJECT=p; ( make_budget ) || echo "exit=$?"; echo CALLS:; cat "$CALLS"`;
+  const bad = sh(code, { input: '1.5\n', env: { CURRENCY: 'JPY' } });
+  assert.match(bad.stdout, /exit=1/);
+  assert.match(bad.stderr, /The amount must be a whole number\./);
+  assert.doesNotMatch(calls(bad), /budgets create/);
+  const good = sh(code, { input: '150\n', env: { CURRENCY: 'JPY' } });
+  assert.match(calls(good), /budgets create [^\n]*--budget-amount=150JPY/);
+});
+
+test('agents guide: it names the two confirmation words and tells what a dry run runs for real', () => {
+  const guide = readFileSync(new URL('AGENTS.md', root), 'utf8');
+  assert.match(guide, /types `yes` or `evet` before the script creates a resource/);
+  assert.match(guide, /It asks the questions and runs 3 read commands of `gcloud`\. It creates nothing\./);
+});

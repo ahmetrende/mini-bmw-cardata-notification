@@ -27,7 +27,7 @@ Human guides: [README.md](README.md) (English) and [README.tr.md](README.tr.md) 
 | Install the program | `04-server-setup`, part 6 | Runs `deploy/install.sh`, edits `config.json` | Gives the Client ID and the topic name |
 | Log in to the car account | `04-server-setup`, part 7 | Runs the `login` command, shows the code | Approves the code in the browser |
 | Start and test | `04-server-setup`, parts 8 and 9 | Starts the service, reads the log | Does the real test with the car |
-| Parts 3 to 8 of the server setup with one script | `00-quick-setup`, part 3 | Runs `bash deploy/setup.sh --dry-run` first. Then starts `bash deploy/setup.sh` in Cloud Shell. | Answers the questions, types `yes` before the script creates a resource, subscribes in the ntfy app, approves the login code |
+| Parts 3 to 8 of the server setup with one script | `00-quick-setup`, part 3 | Runs `bash deploy/setup.sh --dry-run` first. Then starts `bash deploy/setup.sh` in Cloud Shell. | Answers the questions, types `yes` or `evet` before the script creates a resource, subscribes in the ntfy app, approves the login code |
 | Pushover instead of ntfy, or both (optional, tested on one iPhone) | `06-pushover` | Changes `notify_service`. Runs `pushover-test` only when the person asks. | Makes the account, installs the app, buys the license, writes the two keys in `config.json` |
 
 ## Checks that show you finished a step
@@ -43,7 +43,7 @@ Human guides: [README.md](README.md) (English) and [README.tr.md](README.tr.md) 
 | Service | The log shows "Connected to the stream." and "Subscribed: qos0". |
 | Notification | `sudo mini-watch ntfy-test` puts a message on the phone. The output shows `Notification accepted by ntfy` with the message id. |
 | Pushover (optional) | `sudo mini-watch pushover-test` puts a message on the phone. The output shows `Notification accepted by Pushover` with the request id. With `notify_service` set to `pushover` or `both`, `sudo mini-watch doctor` shows `Pushover accepted the token and the user key`. Tested on one iPhone with `both` (2026-10-31). |
-| Setup script | `bash deploy/setup.sh --dry-run` prints each command with `DRY-RUN:` in front. It creates nothing. The real run ends with the test notification. |
+| Setup script | `bash deploy/setup.sh --dry-run` prints each command that changes something with `DRY-RUN:` in front. It asks the questions and runs 3 read commands of `gcloud`. It creates nothing. The real run ends with the test notification. |
 | Whole setup | `sudo mini-watch doctor` shows no `FAIL` line. It sends nothing. |
 | Car | After the car sends data, the log shows `Message: vehicle...` lines. |
 
