@@ -305,7 +305,8 @@ test('setup dry run: the output shows no Client ID and no topic name, and the ph
   assert.doesNotMatch(run.stdout, /mini-[0-9a-f]{18}/, 'no topic name');
   assert.match(run.stdout, /write-config\.mjs <client-id> <topic> en UTC/);
   assert.match(run.stdout, /Dry run: the real run shows the topic name here/);
-  assert.doesNotMatch(run.stdout + run.stderr, /Press Enter after you subscribed/);
+  // The input has 3 answers. A question in the phone step finds no answer and stops the script.
+  // So the status 0 above shows that the step does not ask. Without a terminal, bash prints no prompt to look for.
 });
 
 const SAVED = 'cardata-notify-abcdef';
@@ -328,7 +329,7 @@ test('setup resume: without the state file, the project of an earlier setup stop
   assert.match(run.stderr, /the project of an earlier setup: cardata-notify-aaaaaa\. The script does not create a second server\./);
   assert.doesNotMatch(calls(run), /create|link|enable/);
   assert.doesNotMatch(run.state, /^project=/m);
-  assert.doesNotMatch(run.stdout + run.stderr, /Type yes to continue/);
+  assert.doesNotMatch(run.stdout, /The script will create: 1 project/, 'the script stops before it asks the person to agree');
 });
 
 // The state file of an earlier run. A value can be wrong: the person changed the file, or a write failed.
