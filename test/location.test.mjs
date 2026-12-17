@@ -156,7 +156,7 @@ test('the lock confirmation shows the place from "places" and sends no request',
   const { lines, requests } = await lockAtPlace({ notify_location: true, location_lookup: true, places: [HOME], language: 'tr' }, near(HOME, 20));
   assert.equal(requests.length, 0);
   assert.equal(lines.length, 1);
-  assert.match(lines[0], /MINI kilitlendi: Her şey kapalı\.( \(.*\))?\n📍 Home$/);
+  assert.match(lines[0], /MINI kilitlendi: 📍 Home · Her şey kapalı\.( \(.*\))?$/);
 });
 
 test('the lock confirmation asks OpenStreetMap outside the places, and has no place line without a name', async () => {
@@ -164,7 +164,7 @@ test('the lock confirmation asks OpenStreetMap outside the places, and has no pl
   const far = near(HOME, 5000);
   const looked = await lockAtPlace({ notify_location: true, location_lookup: true, places: [HOME] }, far, json({ address: { road: 'Atatürk Bulvarı', town: 'Çankaya' } }));
   assert.equal(looked.requests.length, 1);
-  assert.match(looked.lines.at(-1), /\n📍 Atatürk Bulvarı, Çankaya$/);
+  assert.match(looked.lines.at(-1), /: 📍 Atatürk Bulvarı, Çankaya · Everything is closed/);
   resetLookup();
   const noLookup = await lockAtPlace({ notify_location: true, location_lookup: false, places: [HOME] }, far);
   assert.equal(noLookup.requests.length, 0);
@@ -190,9 +190,9 @@ test('the open part notification and the reminder show the place', async () => {
   watcher.onData(msg({ [DOOR]: false }), (clock = 135));
   clock = 135 + 11 * 60;
   const first = await withFetch(() => { throw new Error('no request expected'); }, () => watcher.check());
-  assert.match(first.lines.at(-1), /a part is open: .*\n📍 Home$/);
+  assert.match(first.lines.at(-1), /a part is open: 📍 Home · /);
   clock += 31 * 60;
   const reminder = await withFetch(() => { throw new Error('no request expected'); }, () => watcher.check());
-  assert.match(reminder.lines.at(-1), /still a part open|still open|\n📍 Home$/);
-  assert.match(reminder.lines.at(-1), /\n📍 Home$/);
+  assert.match(reminder.lines.at(-1), /📍 Home · /);
+  assert.match(reminder.lines.at(-1), /: 📍 Home · /);
 });

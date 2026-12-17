@@ -1506,14 +1506,14 @@ export class Watcher {
   // notification. A car without any odometer value shows what it has.
   // The charging state (notify_battery) is the state of the car now. It shows always, with the battery level, and it replaces
   // the battery level and the range.
-  // Optional (notify_location). The place of the car now: a second line "📍 <name>" and a map link.
+  // Optional (notify_location). The place of the car now: "📍 <name> · " at the start of the text and a map link.
   // The name comes from "places", else from OpenStreetMap (location_lookup). Without a position: nothing.
   async locationNote(t) {
     const pos = this.position;
     if (!this.cfg.notify_location || !pos || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lon)) return { text: '', link: null };
     const place = findPlace(this.cfg.places, pos);
     const name = place ? place.name.trim() : this.cfg.location_lookup ? await lookupPlace(this.cfg, pos, this.clock()) : '';
-    return { text: name ? `\n📍 ${name}` : '', link: { url: mapsUrl(pos), title: t.mapTitle } };
+    return { text: name ? `📍 ${name} · ` : '', link: { url: mapsUrl(pos), title: t.mapTitle } };
   }
 
   detailsText(t) {
@@ -1709,7 +1709,7 @@ export class Watcher {
     }
     if (this.holdForCharge()) return; // The next check asks again.
     const where = await this.locationNote(t);
-    const sent = await notify(this.cfg, withName(t.lockedTitle, this.name()), t.lockedBody + this.detailsText(t) + where.text, 'default', tagFor(this.cfg, 'locked'), 'locked', where.link);
+    const sent = await notify(this.cfg, withName(t.lockedTitle, this.name()), where.text + t.lockedBody + this.detailsText(t), 'default', tagFor(this.cfg, 'locked'), 'locked', where.link);
     if (!this.notifyResult(sent)) return;
     this.confirmedAt = now;
     this.lastSentAt = now;
@@ -1801,7 +1801,7 @@ export class Watcher {
       const items = [...groups].map(([when, names]) => `${describeParts(names, this.cfg, this.openValue)} ${when}`).join(', ');
       const title = withName((added ? t.openTitle : t.stillOpenTitle)[this.lockKind()], this.name());
       const where = await this.locationNote(t);
-      const body = t.openBody(items) + (added ? this.detailsText(t) : '') + where.text;
+      const body = where.text + t.openBody(items) + (added ? this.detailsText(t) : '');
       const sent = await notify(this.cfg, title, body, 'high', tagFor(this.cfg, added ? 'open' : 'still_open'), added ? 'open' : 'still_open', where.link);
       if (!this.notifyResult(sent)) return;
       this.alerted = true;
