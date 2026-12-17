@@ -150,6 +150,86 @@ function distanceM(a, b) {
   const x = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
   return 2 * 6371000 * Math.asin(Math.sqrt(x));
 }
+
+// ---- Location in notifications (notify_location, places, location_lookup) ----
+// The name of the place and a map link for the notifications "locked", "a part is open" and the reminders.
+// The car sends a position in the same second as the lock: 50 parks (December 2026) showed at most 9 m
+// between the position at the lock and the last position of the park. So the notification does not wait.
+export const PLACE_RADIUS_M = 150; // the default radius of a place in "places"
+const MAX_PLACES = 50;
+const MAX_PLACE_NAME = 40;
+const MAX_LOOKUP_NAME = 60;
+// OpenStreetMap (Nominatim) reverse lookup. Rules of the public server: at most 1 request each second, an
+// application User-Agent, cache the results (https://operations.osmfoundation.org/policies/nominatim/).
+export const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/reverse';
+const NOMINATIM_AGENT = 'mini-bmw-cardata-notification/1.0 (+https://github.com/ahmetrende/mini-bmw-cardata-notification)';
+const LOOKUP_TIMEOUT_MS = 5_000;
+const LOOKUP_GAP_S = 2; // at least this long between two requests
+const LOOKUP_CACHE_MAX = 200;
+const lookupCache = new Map(); // rounded position -> name. Only good answers. A restart clears it.
+let lastLookupAt = -Infinity;
+
+// The Google Maps link for a position. No API key. It opens the Maps app on the phone.
+export function mapsUrl(pos) {
+  return `https://www.google.com/maps/search/?api=1&query=${pos.lat.toFixed(6)}%2C${pos.lon.toFixed(6)}`;
+}
+
+// The nearest place of cfg.places that holds the position (distance <= radius_m), or null.
+export function findPlace(places, pos) {
+  let best = null;
+  let bestD = Infinity;
+  for (const place of places ?? []) {
+    const d = distanceM(place, pos);
+    if (d <= (place.radius_m ?? PLACE_RADIUS_M) && d < bestD) {
+      best = place;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+// The short name from a Nominatim answer: "road, district", else "suburb, district". The name of a shop or another
+// point of interest is not used: near a shopping mall it gave the name of one shop in it. '' when nothing is known.
+export function lookupName(answer) {
+  const a = answer?.address ?? {};
+  const pick = (...keys) => keys.map((key) => a[key]).find((value) => typeof value === 'string' && value.trim()) ?? '';
+  const district = pick('town', 'city_district', 'county', 'city');
+  const first = pick('road') || pick('suburb', 'neighbourhood', 'quarter', 'village');
+  const name = [first, district].filter(Boolean).join(', ');
+  return oneLine(name).slice(0, MAX_LOOKUP_NAME);
+}
+
+// Asks OpenStreetMap for the name of the position. Returns '' after an error, a timeout or too soon after the last
+// request. It never throws. The log never shows the position.
+export async function lookupPlace(cfg, pos, now = Date.now() / 1000) {
+  const key = `${pos.lat.toFixed(4)},${pos.lon.toFixed(4)}`;
+  if (lookupCache.has(key)) return lookupCache.get(key);
+  if (now - lastLookupAt < LOOKUP_GAP_S) return '';
+  lastLookupAt = now;
+  const url = `${NOMINATIM_URL}?format=jsonv2&lat=${pos.lat.toFixed(6)}&lon=${pos.lon.toFixed(6)}&zoom=17&addressdetails=1&accept-language=${cfg.language === 'tr' ? 'tr' : 'en'}`;
+  try {
+    const resp = await fetch(url, { headers: { 'User-Agent': NOMINATIM_AGENT }, signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) });
+    if (!resp.ok) {
+      await resp.body?.cancel?.();
+      log(`Place lookup failed: HTTP ${resp.status}.`);
+      return '';
+    }
+    const name = lookupName(JSON.parse(await readBody(resp)));
+    if (!name) return '';
+    if (lookupCache.size >= LOOKUP_CACHE_MAX) lookupCache.delete(lookupCache.keys().next().value);
+    lookupCache.set(key, name);
+    return name;
+  } catch (err) {
+    log(`Place lookup failed: ${String(err?.name ?? 'Error')}.`);
+    return '';
+  }
+}
+
+// For tests: forget the cache and the time of the last request.
+export function resetLookup() {
+  lookupCache.clear();
+  lastLookupAt = -Infinity;
+}
 const MAX_TRIP_S = 12 * 3600;
 // Battery level (percent) and range. The first attribute that the car sends is used.
 const PERCENT_ATTRS = ['vehicle.powertrain.electric.battery.stateOfCharge.displayed', 'vehicle.drivetrain.batteryManagement.header'];
@@ -197,6 +277,7 @@ const TEXT = {
     closedBody: 'Everything is closed.',
     lockedTitle: 'MINI locked',
     lockedBody: 'Everything is closed.',
+    mapTitle: 'Open in Maps',
     driveStartTitle: 'MINI started to move',
     driveStartBody: (time) => `The drive has started (${time})`,
     trip: (duration) => `drive ${duration}`,
@@ -244,6 +325,7 @@ const TEXT = {
     closedBody: 'Her şey kapandı.',
     lockedTitle: 'MINI kilitlendi',
     lockedBody: 'Her şey kapalı.',
+    mapTitle: 'Haritada aç',
     driveStartTitle: 'MINI hareket etmeye başladı',
     driveStartBody: (time) => `Sürüş başladı (${time})`,
     trip: (duration) => `sürüş ${duration}`,
@@ -339,6 +421,14 @@ export const DEFAULT_CONFIG = {
   notify_trip: false, // true = the length of the last drive at the end of the first notifications (not the reminders), in parentheses.
   notify_battery: false, // true = the battery level and the range at the end of the first notifications (not the reminders), in parentheses.
   notify_battery_below_pct: 100, // 1 to 100. The battery level and the range show only when the level is below this percent. 100 = always.
+  // true = the name of the place and a map link in the notifications "locked", "a part is open" and the reminders.
+  // Needs the location attributes in the CarData portal.
+  notify_location: false,
+  // Your own places: [{"name": "Home", "lat": 41.0, "lon": 29.0, "radius_m": 150}]. radius_m is optional (150 m).
+  places: [],
+  // true = ask OpenStreetMap for the street and the district when no place of "places" holds the position.
+  // The position of that park goes to OpenStreetMap. The places of "places" never go there.
+  location_lookup: false,
   silence_alert_hours: 0, // 0 = off. Otherwise one notification when the car sends no data for this time.
   vehicle_names: {}, // {"VIN": "name"}. Only needed for an account with more than one car.
   ntfy_server: 'https://ntfy.sh',
@@ -409,9 +499,21 @@ export function checkConfig(cfg) {
       throw new Error(`"pushover_sounds.${kind}" must be the name of a Pushover sound, for example "echo". Now it is ${JSON.stringify(value)}.`);
     }
   }
-  for (const key of ['lock_confirm', 'comfort_close_wait', 'notify_drive_start', 'notify_trip', 'notify_battery']) {
+  for (const key of ['lock_confirm', 'comfort_close_wait', 'notify_drive_start', 'notify_trip', 'notify_battery', 'notify_location', 'location_lookup']) {
     if (typeof cfg[key] !== 'boolean') throw new Error(`"${key}" must be true or false. Now it is ${JSON.stringify(cfg[key])}.`);
   }
+  // The messages do not show a position.
+  if (!Array.isArray(cfg.places) || cfg.places.length > MAX_PLACES) throw new Error(`"places" must be a list of at most ${MAX_PLACES} places.`);
+  cfg.places.forEach((place, i) => {
+    const where = `"places[${i}]`;
+    if (!place || typeof place !== 'object' || Array.isArray(place)) throw new Error(`${where}" must be an object with "name", "lat" and "lon".`);
+    const name = typeof place.name === 'string' ? place.name.trim() : '';
+    if (!name || name.length > MAX_PLACE_NAME || new RegExp(CONTROL_CHARS.source).test(place.name)) throw new Error(`${where}.name" must be a text of 1 to ${MAX_PLACE_NAME} characters.`);
+    const number = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+    if (!number(place.lat, -90, 90)) throw new Error(`${where}.lat" must be a number from -90 to 90.`);
+    if (!number(place.lon, -180, 180)) throw new Error(`${where}.lon" must be a number from -180 to 180.`);
+    if (place.radius_m !== undefined && !number(place.radius_m, 10, 5000)) throw new Error(`${where}.radius_m" must be a number from 10 to 5000.`);
+  });
   const below = cfg.notify_battery_below_pct;
   if (typeof below !== 'number' || !Number.isFinite(below) || below < 1 || below > 100) {
     throw new Error(`"notify_battery_below_pct" must be a number from 1 to 100 (100 = always). Now it is ${JSON.stringify(below)}.`);
@@ -630,7 +732,7 @@ const oneLine = (text, replacement = '') => String(text).replace(CONTROL_CHARS, 
 // A 2xx answer without a message id is not a confirmation. It returns false, so the retry runs. A second
 // notification on the phone is a smaller risk than a lost one. An empty topic prints the text and returns true.
 // The log never shows the topic name.
-export async function ntfy(cfg, title, text, priority = 'high', tags = 'warning') {
+export async function ntfy(cfg, title, text, priority = 'high', tags = 'warning', link = null) {
   if (!cfg.ntfy_topic) {
     log(`[ntfy off] ${title}: ${text}`);
     return true;
@@ -645,6 +747,8 @@ export async function ntfy(cfg, title, text, priority = 'high', tags = 'warning'
         message: text,
         priority: NTFY_PRIORITY[priority] ?? 3,
         tags: tags.split(','),
+        // A tap on the notification opens the map (notify_location). Without a link the request is as before.
+        ...(link?.url ? { click: link.url } : {}),
       }),
       signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
     });
@@ -870,7 +974,7 @@ function refusesSound(text) {
 // with status 1 and a request id. These priorities give no delivery confirmation either. A 2xx answer without a
 // request id returns false, so the retry runs, as with ntfy. An empty token or user key prints the text and
 // returns true (tools/replay.mjs). The log never shows the token, the user key or the address.
-export async function pushover(cfg, title, text, priority = 'high', tags = 'warning', sound = '') {
+export async function pushover(cfg, title, text, priority = 'high', tags = 'warning', sound = '', link = null) {
   if (!cfg.pushover_token || !cfg.pushover_user) {
     log(`[ntfy off] ${title}: ${text}`);
     return true;
@@ -882,6 +986,8 @@ export async function pushover(cfg, title, text, priority = 'high', tags = 'warn
       title: pushoverTitle(title, tags),
       message: cutText(text, PUSHOVER_MESSAGE_MAX),
       priority: priority === 'high' ? '1' : '0',
+      // The map link under the message (notify_location). Without a link the request is as before.
+      ...(link?.url ? { url: link.url.slice(0, 512), url_title: String(link.title ?? '').slice(0, 100) } : {}),
     };
     // The sound is the sixth argument ('' = no sound field: the Pushover app plays its default sound).
     let resp = await pushoverPost(PUSHOVER_MESSAGES_URL, sound ? { ...message, sound } : message);
@@ -937,7 +1043,8 @@ export async function pushover(cfg, title, text, priority = 'high', tags = 'warn
 // (pushover_sounds). ntfy() does not get it. "off" writes the text to the log and sends nothing. "both" sends to the two services at the same
 // time. It counts as sent when one service accepted it: a retry after the other service failed would send the
 // notification again through the service that accepted it. A value that is not set uses ntfy, as before this setting.
-export async function notify(cfg, title, text, priority, tags, kind) {
+// link: { url, title } or null (notify_location). Both services get it.
+export async function notify(cfg, title, text, priority, tags, kind, link = null) {
   if (cfg.notify_service === 'off') {
     log(`[notifications off] ${title}: ${text}`);
     return true;
@@ -950,16 +1057,16 @@ export async function notify(cfg, title, text, priority, tags, kind) {
         return false;
       });
     const [viaNtfy, viaPushover] = await Promise.all([
-      settle('ntfy', ntfy(cfg, title, text, priority, tags)),
-      settle('Pushover', pushover(cfg, title, text, priority, tags, soundFor(cfg, kind))),
+      settle('ntfy', ntfy(cfg, title, text, priority, tags, link)),
+      settle('Pushover', pushover(cfg, title, text, priority, tags, soundFor(cfg, kind), link)),
     ]);
     if (viaNtfy !== viaPushover) {
       log(`${viaNtfy ? 'Pushover' : 'ntfy'} did not accept the notification. The other service did, so the program does not try again.`);
     }
     return viaNtfy || viaPushover;
   }
-  if (cfg.notify_service === 'pushover') return pushover(cfg, title, text, priority, tags, soundFor(cfg, kind));
-  return ntfy(cfg, title, text, priority, tags);
+  if (cfg.notify_service === 'pushover') return pushover(cfg, title, text, priority, tags, soundFor(cfg, kind), link);
+  return ntfy(cfg, title, text, priority, tags, link);
 }
 
 // Asks Pushover if the token and the user key are valid (doctor). It sends no notification. Returns { ok, text }.
@@ -1399,6 +1506,16 @@ export class Watcher {
   // notification. A car without any odometer value shows what it has.
   // The charging state (notify_battery) is the state of the car now. It shows always, with the battery level, and it replaces
   // the battery level and the range.
+  // Optional (notify_location). The place of the car now: a second line "📍 <name>" and a map link.
+  // The name comes from "places", else from OpenStreetMap (location_lookup). Without a position: nothing.
+  async locationNote(t) {
+    const pos = this.position;
+    if (!this.cfg.notify_location || !pos || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lon)) return { text: '', link: null };
+    const place = findPlace(this.cfg.places, pos);
+    const name = place ? place.name.trim() : this.cfg.location_lookup ? await lookupPlace(this.cfg, pos, this.clock()) : '';
+    return { text: name ? `\n📍 ${name}` : '', link: { url: mapsUrl(pos), title: t.mapTitle } };
+  }
+
   detailsText(t) {
     const afterDrive = this.lastKm === null || this.kmChangedAt > this.lastSentAt;
     const parts = [];
@@ -1591,7 +1708,8 @@ export class Watcher {
       return;
     }
     if (this.holdForCharge()) return; // The next check asks again.
-    const sent = await notify(this.cfg, withName(t.lockedTitle, this.name()), t.lockedBody + this.detailsText(t), 'default', tagFor(this.cfg, 'locked'), 'locked');
+    const where = await this.locationNote(t);
+    const sent = await notify(this.cfg, withName(t.lockedTitle, this.name()), t.lockedBody + this.detailsText(t) + where.text, 'default', tagFor(this.cfg, 'locked'), 'locked', where.link);
     if (!this.notifyResult(sent)) return;
     this.confirmedAt = now;
     this.lastSentAt = now;
@@ -1682,7 +1800,9 @@ export class Watcher {
       }
       const items = [...groups].map(([when, names]) => `${describeParts(names, this.cfg, this.openValue)} ${when}`).join(', ');
       const title = withName((added ? t.openTitle : t.stillOpenTitle)[this.lockKind()], this.name());
-      const sent = await notify(this.cfg, title, t.openBody(items) + (added ? this.detailsText(t) : ''), 'high', tagFor(this.cfg, added ? 'open' : 'still_open'), added ? 'open' : 'still_open');
+      const where = await this.locationNote(t);
+      const body = t.openBody(items) + (added ? this.detailsText(t) : '') + where.text;
+      const sent = await notify(this.cfg, title, body, 'high', tagFor(this.cfg, added ? 'open' : 'still_open'), added ? 'open' : 'still_open', where.link);
       if (!this.notifyResult(sent)) return;
       this.alerted = true;
       this.reminders = added ? 0 : this.reminders + 1;
