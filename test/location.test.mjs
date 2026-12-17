@@ -70,6 +70,37 @@ test('lookupName uses road and district, else suburb and district, never the sho
   assert.equal(lookupName(null), '');
 });
 
+test('lookupName with location_lookup_poi takes the name of a big public place near the position, else road and district', () => {
+  const pos = { lat: 41.1, lon: 29.0 };
+  const address = { road: 'Maslak Ayazağa Caddesi', suburb: 'Huzur Mahallesi', town: 'Sarıyer' };
+  const mall = { name: 'UNIQ Istanbul', category: 'shop', type: 'mall', lat: String(pos.lat + 60 / 111195), lon: String(pos.lon), address };
+  assert.equal(lookupName(mall, pos), 'UNIQ Istanbul');
+  assert.equal(lookupName({ ...mall, name: 'Ankara University', category: 'amenity', type: 'university' }, pos), 'Ankara University');
+  assert.equal(lookupName({ ...mall, name: 'Caffè Nero', category: 'amenity', type: 'cafe' }, pos), 'Maslak Ayazağa Caddesi, Sarıyer', 'a cafe is not a big place');
+  assert.equal(lookupName({ ...mall, name: 'Jolly Tours', category: 'shop', type: 'travel_agency' }, pos), 'Maslak Ayazağa Caddesi, Sarıyer', 'a shop in a mall is not a big place');
+  assert.equal(lookupName({ ...mall, lat: String(pos.lat + 600 / 111195) }, pos), 'Maslak Ayazağa Caddesi, Sarıyer', 'more than 500 m away');
+  assert.equal(lookupName({ ...mall, name: '  ' }, pos), 'Maslak Ayazağa Caddesi, Sarıyer', 'no name');
+  assert.equal(lookupName({ ...mall, name: `UNIQ\n${'x'.repeat(80)}` }, pos).length, 60, 'one line, at most 60 characters');
+  assert.equal(lookupName(mall), 'Maslak Ayazağa Caddesi, Sarıyer', 'without a position (setting off) as before');
+});
+
+test('lookupPlace with location_lookup_poi asks at the level of places (zoom 18, layer poi,address), without it at the street level', async () => {
+  resetLookup();
+  const pos = { lat: 41.1, lon: 29.0 };
+  const answer = json({ name: 'UNIQ Istanbul', category: 'shop', type: 'mall', lat: '41.1005', lon: '29.0', address: { road: 'Maslak Ayazağa Caddesi', town: 'Sarıyer' } });
+  const poi = await withFetch(answer, () => lookupPlace({ language: 'tr', location_lookup_poi: true }, pos, 5000));
+  assert.equal(poi.result, 'UNIQ Istanbul');
+  const url = new URL(poi.requests[0].url);
+  assert.equal(url.searchParams.get('zoom'), '18');
+  assert.equal(url.searchParams.get('layer'), 'poi,address');
+  resetLookup();
+  const street = await withFetch(answer, () => lookupPlace({ language: 'tr', location_lookup_poi: false }, pos, 6000));
+  assert.equal(street.result, 'Maslak Ayazağa Caddesi, Sarıyer');
+  const streetUrl = new URL(street.requests[0].url);
+  assert.equal(streetUrl.searchParams.get('zoom'), '17');
+  assert.equal(streetUrl.searchParams.has('layer'), false, 'the request without the setting is as before');
+});
+
 test('lookupPlace asks Nominatim once, keeps the answer and waits 2 s between requests', async () => {
   resetLookup();
   const pos = { lat: 48.8583701, lon: 2.2944813 };
@@ -111,6 +142,8 @@ test('checkConfig checks the new settings and does not show a position', () => {
   assert.doesNotThrow(() => ok({ notify_location: true, location_lookup: true, places: [HOME, MALL] }));
   assert.throws(() => ok({ notify_location: 'yes' }), /"notify_location" must be true or false/);
   assert.throws(() => ok({ location_lookup: 1 }), /"location_lookup" must be true or false/);
+  assert.throws(() => ok({ location_lookup_poi: 'no' }), /"location_lookup_poi" must be true or false/);
+  assert.equal(DEFAULT_CONFIG.location_lookup_poi, false);
   assert.throws(() => ok({ places: {} }), /"places" must be a list/);
   assert.throws(() => ok({ places: [{ ...HOME, name: '' }] }), /"places\[0\]\.name"/);
   assert.throws(() => ok({ places: [{ ...HOME, name: 'x'.repeat(41) }] }), /"places\[0\]\.name"/);

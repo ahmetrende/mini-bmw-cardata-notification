@@ -159,6 +159,20 @@ export const PLACE_RADIUS_M = 150; // the default radius of a place in "places"
 const MAX_PLACES = 50;
 const MAX_PLACE_NAME = 40;
 const MAX_LOOKUP_NAME = 60;
+// With location_lookup_poi: the kinds of OpenStreetMap places whose name the notification shows (category:type). Only big
+// public places. Near a mall, the nearest place is often a shop or a cafe in it. Their names are not used.
+const BIG_PLACES = new Set([
+  'shop:mall',
+  'amenity:university', 'amenity:college', 'amenity:hospital', 'amenity:marketplace', 'amenity:theatre', 'amenity:arts_centre',
+  'amenity:conference_centre', 'amenity:events_venue', 'amenity:exhibition_centre', 'amenity:ferry_terminal', 'amenity:bus_station',
+  'amenity:townhall', 'amenity:courthouse', 'amenity:library',
+  'leisure:park', 'leisure:stadium', 'leisure:sports_centre', 'leisure:marina', 'leisure:golf_course', 'leisure:water_park',
+  'leisure:nature_reserve',
+  'tourism:museum', 'tourism:attraction', 'tourism:theme_park', 'tourism:zoo', 'tourism:hotel',
+  'aeroway:aerodrome', 'aeroway:terminal', 'railway:station', 'historic:castle',
+  'building:university', 'building:hospital', 'building:stadium', 'building:train_station',
+]);
+const BIG_PLACE_MAX_M = 500; // the point of the big place must be at most this far from the car
 // OpenStreetMap (Nominatim) reverse lookup. Rules of the public server: at most 1 request each second, an
 // application User-Agent, cache the results (https://operations.osmfoundation.org/policies/nominatim/).
 export const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/reverse';
@@ -190,8 +204,15 @@ export function findPlace(places, pos) {
 
 // The short name from a Nominatim answer: "road, district", else "suburb, district". The name of a shop or another
 // point of interest is not used: near a shopping mall it gave the name of one shop in it. '' when nothing is known.
-export function lookupName(answer) {
+// With pos (location_lookup_poi): the name of a big public place of BIG_PLACES comes first, when its point is at most
+// BIG_PLACE_MAX_M from pos.
+export function lookupName(answer, pos = null) {
   const a = answer?.address ?? {};
+  if (pos && BIG_PLACES.has(`${answer?.category}:${answer?.type}`) && typeof answer?.name === 'string') {
+    const point = { lat: Number(answer.lat), lon: Number(answer.lon) };
+    const big = oneLine(answer.name).slice(0, MAX_LOOKUP_NAME);
+    if (big && Number.isFinite(point.lat) && Number.isFinite(point.lon) && distanceM(point, pos) <= BIG_PLACE_MAX_M) return big;
+  }
   const pick = (...keys) => keys.map((key) => a[key]).find((value) => typeof value === 'string' && value.trim()) ?? '';
   const district = pick('town', 'city_district', 'county', 'city');
   const first = pick('road') || pick('suburb', 'neighbourhood', 'quarter', 'village');
@@ -206,7 +227,9 @@ export async function lookupPlace(cfg, pos, now = Date.now() / 1000) {
   if (lookupCache.has(key)) return lookupCache.get(key);
   if (now - lastLookupAt < LOOKUP_GAP_S) return '';
   lastLookupAt = now;
-  const url = `${NOMINATIM_URL}?format=jsonv2&lat=${pos.lat.toFixed(6)}&lon=${pos.lon.toFixed(6)}&zoom=17&addressdetails=1&accept-language=${cfg.language === 'tr' ? 'tr' : 'en'}`;
+  // zoom 17 gives the street. zoom 18 with the layer poi gives the nearest place, for example a mall (location_lookup_poi).
+  const level = cfg.location_lookup_poi ? 'zoom=18&layer=poi,address' : 'zoom=17';
+  const url = `${NOMINATIM_URL}?format=jsonv2&lat=${pos.lat.toFixed(6)}&lon=${pos.lon.toFixed(6)}&${level}&addressdetails=1&accept-language=${cfg.language === 'tr' ? 'tr' : 'en'}`;
   try {
     const resp = await fetch(url, { headers: { 'User-Agent': NOMINATIM_AGENT }, signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) });
     if (!resp.ok) {
@@ -214,7 +237,7 @@ export async function lookupPlace(cfg, pos, now = Date.now() / 1000) {
       log(`Place lookup failed: HTTP ${resp.status}.`);
       return '';
     }
-    const name = lookupName(JSON.parse(await readBody(resp)));
+    const name = lookupName(JSON.parse(await readBody(resp)), cfg.location_lookup_poi ? pos : null);
     if (!name) return '';
     if (lookupCache.size >= LOOKUP_CACHE_MAX) lookupCache.delete(lookupCache.keys().next().value);
     lookupCache.set(key, name);
@@ -429,6 +452,9 @@ export const DEFAULT_CONFIG = {
   // true = ask OpenStreetMap for the street and the district when no place of "places" holds the position.
   // The position of that park goes to OpenStreetMap. The places of "places" never go there.
   location_lookup: false,
+  // true = with location_lookup, the name of a big public place (a mall, a university, a stadium, ...) near the car comes
+  // first, for example "UNIQ Istanbul". The names of shops and cafes are not used. Else the street and the district.
+  location_lookup_poi: false,
   silence_alert_hours: 0, // 0 = off. Otherwise one notification when the car sends no data for this time.
   vehicle_names: {}, // {"VIN": "name"}. Only needed for an account with more than one car.
   ntfy_server: 'https://ntfy.sh',
@@ -499,7 +525,7 @@ export function checkConfig(cfg) {
       throw new Error(`"pushover_sounds.${kind}" must be the name of a Pushover sound, for example "echo". Now it is ${JSON.stringify(value)}.`);
     }
   }
-  for (const key of ['lock_confirm', 'comfort_close_wait', 'notify_drive_start', 'notify_trip', 'notify_battery', 'notify_location', 'location_lookup']) {
+  for (const key of ['lock_confirm', 'comfort_close_wait', 'notify_drive_start', 'notify_trip', 'notify_battery', 'notify_location', 'location_lookup', 'location_lookup_poi']) {
     if (typeof cfg[key] !== 'boolean') throw new Error(`"${key}" must be true or false. Now it is ${JSON.stringify(cfg[key])}.`);
   }
   // The messages do not show a position.

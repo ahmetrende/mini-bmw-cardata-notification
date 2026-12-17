@@ -82,6 +82,7 @@ sudo systemctl restart mini-watch
 | `notify_location` | `false` | `true` = "kilitlendi, her şey kapalı", "açık parça var" ve hatırlatma bildirimlerinde aracın yeri ve bir harita linki. Örnek: `📍 Ev · Her şey kapalı.` Portal seçiminde iki konum alanı gerekir. Bkz. [Bildirimde konum](01-nasil-calisir.md#bildirimde-konum). |
 | `places` | `[]` | Senin adlandırdığın yerler. Örnek: `[{"name": "Ev", "lat": 41.0, "lon": 29.0, "radius_m": 250}]`. `radius_m` isteğe bağlıdır (150 m). En çok 50 yer. Yalnız `notify_location` açıkken kullanılır. |
 | `location_lookup` | `false` | `true` = konum `places` içindeki hiçbir yerin içinde değilse program OpenStreetMap'e sokak ve ilçe adını sorar. O parkın konumu OpenStreetMap'e gider. `places` içindeki yerler oraya hiç gitmez. Yalnız `notify_location` açıkken kullanılır. |
+| `location_lookup_poi` | `false` | `true` = `location_lookup` açıkken önce aracın yakınındaki büyük bir herkese açık yerin adı gelir. Örnek: `UNIQ Istanbul`. Büyük yerler: AVM, üniversite, hastane, stadyum, park, müze, otel, istasyon ve havalimanı. Mağaza ve kafe adları kullanılmaz. Bkz. [Bildirimde konum](01-nasil-calisir.md#bildirimde-konum). |
 | `silence_alert_hours` | 0 (kapalı) | Araçtan bu kadar saat veri gelmezse tek bir bildirim. Araç uyurken hiçbir şey yollamaz. Bu yüzden uzun süre park halinde de bu bildirim gelir. |
 | `vehicle_names` | `{}` | Hesapta birden fazla araç varsa araçların adları. Örnek: `{"VIN-OF-CAR-1": "Countryman"}` |
 | `ntfy_server` | `https://ntfy.sh` | Kendi ntfy sunucunun adresi |
