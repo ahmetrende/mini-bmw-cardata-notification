@@ -108,7 +108,7 @@ Menü adları uygulama sürümüne göre değişebilir. Android'de bildirim geç
 ## Güvenlik
 
 - Bildirimler uçtan uca şifreli değil. ntfy.sh sunucusu metni okuyabilir.
-- Metin yalnızca açık parçaları ve saatlerini söyler. Örnek: "Sağ ön cam 13:50'den beri". Konum, plaka ve VIN yoktur.
+- Metin açık parçaları ve saatlerini söyler. Örnek: "Sağ ön cam 13:50'den beri". Plaka ve VIN yoktur. `notify_location` açık değilse konum da yoktur. Açıksa bildirimde yer adı ve koordinatları taşıyan bir harita linki olur. Bkz. [Bildirimde konum](01-nasil-calisir.md#bildirimde-konum).
 - Daha fazla gizlilik istersen kendi ntfy sunucunu kur. Sonra `config.json` dosyasında `ntfy_server` alanını ayarla.
 
 **Sıradaki adım:** [Sunucu kurulumu](04-sunucu-kurulumu.md) sayfasına geç.

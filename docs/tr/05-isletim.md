@@ -54,6 +54,7 @@ Log satırları her zaman İngilizce yazılır. Yalnızca bildirim metni `langua
 | `The history file is full. ...` | `messages.jsonl` 100 MB'a ulaştı ve `messages.jsonl.1` oldu. Bu normal. |
 | `A stream message was skipped: ...` | Mesaj çok büyüktü (64 KB'tan fazla). Program onu kaydetmedi. |
 | `Unknown value "..." for ...` | Araç, programın tanımadığı bir değer yolladı. Parça son bilinen durumunda kalır. Lütfen bir issue aç ve bu satırı ekle. |
+| `Place lookup failed: ...` | Yalnız `location_lookup` açıkken. OpenStreetMap 5 saniyede ad vermedi ya da bir hatayla cevap verdi. Bildirim yer adı olmadan, harita linkiyle gitti. Program yeniden denemez. |
 | `Set "ntfy_topic" ...`, `Set "pushover_token" ...` veya `"..." must be a number of minutes ...` | Program başlamadı. `config.json` içindeki bir değer hatalı. Düzelt ve servisi yeniden başlat. |
 
 ## Ayarları değiştir
@@ -78,6 +79,9 @@ sudo systemctl restart mini-watch
 | `notify_battery_below_pct` | 100 | 1 ile 100 arasında bir sayı. Batarya seviyesi ve menzil, seviye bu yüzdenin altındaysa görünür. Örnek: `30` yazarsan yalnız %30'un altında görünür. 100 = her zaman. Yalnız `notify_battery` açıksa çalışır. Araç şarj olurken bu sınır uygulanmaz. |
 | `lock_confirm` | `false` | `true` = aracı kilitleyince ve her parça kapalıyken "kilitlendi, her şey kapalı" mesajı. Sistemin çalıştığını gösterir. |
 | `notify_drive_start` | `false` | `true` = bir sürüşün ilk kilometre artışında, başlangıç saatiyle birlikte "MINI hareket etmeye başladı" mesajı. Mesaj başlangıçtan yaklaşık 3 dakika sonra gelir. Bkz. [Nasıl çalışır](01-nasil-calisir.md). Portal seçiminde iki konum alanı varsa, art arda iki konum mesajında `LOCKED` anındaki konumdan 100 m hareket de sürüş başlatır. Önce gelen kural mesajı yollar. Program o zaman konumları `messages.jsonl` dosyasına yazar. Bkz. [Nasıl çalışır](01-nasil-calisir.md). |
+| `notify_location` | `false` | `true` = "kilitlendi, her şey kapalı", "açık parça var" ve hatırlatma bildirimlerinde aracın yeri ve bir harita linki. Örnek: `📍 Ev · Her şey kapalı.` Portal seçiminde iki konum alanı gerekir. Bkz. [Bildirimde konum](01-nasil-calisir.md#bildirimde-konum). |
+| `places` | `[]` | Senin adlandırdığın yerler. Örnek: `[{"name": "Ev", "lat": 41.0, "lon": 29.0, "radius_m": 250}]`. `radius_m` isteğe bağlıdır (150 m). En çok 50 yer. Yalnız `notify_location` açıkken kullanılır. |
+| `location_lookup` | `false` | `true` = konum `places` içindeki hiçbir yerin içinde değilse program OpenStreetMap'e sokak ve ilçe adını sorar. O parkın konumu OpenStreetMap'e gider. `places` içindeki yerler oraya hiç gitmez. Yalnız `notify_location` açıkken kullanılır. |
 | `silence_alert_hours` | 0 (kapalı) | Araçtan bu kadar saat veri gelmezse tek bir bildirim. Araç uyurken hiçbir şey yollamaz. Bu yüzden uzun süre park halinde de bu bildirim gelir. |
 | `vehicle_names` | `{}` | Hesapta birden fazla araç varsa araçların adları. Örnek: `{"VIN-OF-CAR-1": "Countryman"}` |
 | `ntfy_server` | `https://ntfy.sh` | Kendi ntfy sunucunun adresi |

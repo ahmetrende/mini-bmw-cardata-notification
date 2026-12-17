@@ -62,6 +62,8 @@ Elle kurulum bütün ayrıntıları içerir: [CarData portalı](docs/tr/02-carda
 
 Tek bildirim, açık olan tüm parçaları sıralar. Aynı saate sahip parçalar saati paylaşır. Süreleri `config.json` dosyasından değiştirebilirsin.
 
+İsteğe bağlı (`notify_location`): bildirimler aracın nerede olduğunu bir harita linkiyle gösterir. Örnek: "📍 Ev · Her şey kapalı." Ad, senin yer listenden ya da OpenStreetMap'ten gelir. Bkz. [Bildirimde konum](docs/tr/01-nasil-calisir.md#bildirimde-konum).
+
 Bildirimler birden fazla telefona gelebilir. Her telefon aynı konuya abone olur. Bkz. [Birden fazla telefon](docs/tr/03-ntfy.md#birden-fazla-telefon).
 
 İsteğe bağlı: Program bildirimleri ntfy yerine Pushover ile ya da iki servisle birden yollayabilir. Servisi tek bir ayar (`notify_service`) değiştirir. Varsayılan servis ntfy olarak kalır. Yazar adımları bir iPhone'da denedi. Android'de ve ikinci bir telefonda denenmedi. Bkz. [Pushover](docs/tr/06-pushover.md).
@@ -82,8 +84,9 @@ Bildirimler birden fazla telefona gelebilir. Her telefon aynı konuya abone olur
 - `tokens.json`, araç hesabına okuma erişimi verir. Dosyayı kimseyle paylaşma.
 - ntfy konu adı parola gibi davranır. Uzun ve rastgele bir ad seç.
 - Pushover kullanıyorsan `config.json` içindeki token ve kullanıcı anahtarı da gizlidir.
-- Bildirimler ntfy.sh sunucusundan ya da Pushover'ı seçersen Pushover'dan geçer. Metinde konum, plaka ya da VIN yoktur.
+- Bildirimler ntfy.sh sunucusundan ya da Pushover'ı seçersen Pushover'dan geçer. Metinde plaka ya da VIN yoktur. `notify_location` ayarını açmazsan konum da yoktur.
 - Portal seçiminde iki konum alanı varsa program aracın konumlarını sunucundaki `messages.jsonl` dosyasına yazar. Bunu istemiyorsan alanları seçme.
+- `notify_location` açıksa bildirimde yer adı ve koordinatları taşıyan bir harita linki olur. `location_lookup` açıksa program, yer listende olmayan bir parkın konumunu OpenStreetMap'e yollar.
 - Sunucu dışarıdan gelen hiçbir bağlantıyı kabul etmez. SSH yalnızca Google IAP tüneliyle açılır.
 - Erişimi istediğin zaman kapatabilirsin. MINI portalında "Delete stream" ve "Delete Client" düğmelerine bas.
 

@@ -108,7 +108,7 @@ Menu names can change between app versions. If a notification is late on Android
 ## Security
 
 - Notifications are not end-to-end encrypted. The ntfy.sh server can read the text.
-- The text only names the open parts and the time, for example "Front right window since 13:50". It has no location, plate number or VIN.
+- The text names the open parts and the time, for example "Front right window since 13:50". It has no plate number or VIN. It has no location, unless `notify_location` is on. Then the notification has the place name and a map link with the coordinates. See [Place in the notification](01-how-it-works.md#place-in-the-notification).
 - For more privacy, run your own ntfy server. Then set `ntfy_server` in `config.json`.
 
 **Next step:** Go to [the server setup](04-server-setup.md).

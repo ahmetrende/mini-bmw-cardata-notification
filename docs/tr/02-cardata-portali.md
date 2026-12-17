@@ -79,8 +79,8 @@ Kutuda iki anahtar var. Anahtarları **bu sırayla** aç:
 | `vehicle.drivetrain.electricEngine.kombiRemainingElectricRange` | Kalan elektrik menzili. `notify_battery` ayarı için. Denenmedi. Alternatifler: `vehicle.drivetrain.electricEngine.remainingElectricRange` ve `vehicle.drivetrain.lastRemainingRange`. |
 | `vehicle.drivetrain.electricEngine.charging.status` | Şarj durumu: `INITIALIZATION`, `CHARGINGACTIVE`, `CHARGINGPAUSED`, `CHARGINGENDED`, `CHARGINGERROR` veya `NOCHARGING`. `notify_battery` ayarı için. Test edilen araç yolluyor. |
 | `vehicle.body.chargingPort.status` | Fiş durumu: `CONNECTED` veya `DISCONNECTED`. `notify_battery` ayarı için. Test edilen araç yolluyor. |
-| `vehicle.cabin.infotainment.navigation.currentLocation.latitude` | Konum. Yalnız `notify_drive_start` ayarı için. Boylamla birlikte seç. Program o zaman sürüş başlangıcını 100 m'lik hareketten de bulur. Program aracın konumlarını sunucudaki `messages.jsonl` geçmiş dosyasına yazar. Bildirim metninde konum yoktur. Sunucuda konum istemiyorsan bu alanı seçme. |
-| `vehicle.cabin.infotainment.navigation.currentLocation.longitude` | Konum. Yalnız `notify_drive_start` ayarı için. Enlemle birlikte seç. Aynı gizlilik notu geçerlidir. |
+| `vehicle.cabin.infotainment.navigation.currentLocation.latitude` | Konum. `notify_drive_start` ve `notify_location` ayarları için. Boylamla birlikte seç. `notify_drive_start` açıksa program sürüş başlangıcını 100 m'lik hareketten de bulur. `notify_location` açıksa bildirimler aracın yerini ve bir harita linkini gösterir. Program aracın konumlarını sunucudaki `messages.jsonl` geçmiş dosyasına yazar. Sunucuda konum istemiyorsan bu alanı seçme. |
+| `vehicle.cabin.infotainment.navigation.currentLocation.longitude` | Konum. `notify_drive_start` ve `notify_location` ayarları için. Enlemle birlikte seç. Aynı gizlilik notu geçerlidir. |
 
 Portal, araç tipine uygun attribute'ları gösterir. Akış ise yalnızca aracının desteklediklerini yollar. Eksik bir attribute hata vermez, ama o parça için bildirim çalışmaz.
 
@@ -110,8 +110,8 @@ Yazar portaldaki bütün attribute'ları seçti (Aralık 2026). Araç bir haftad
 | `vehicle.drivetrain.lastRemainingRange` | Menzil, alternatif (`notify_battery`) | evet |
 | `vehicle.drivetrain.electricEngine.charging.status` | Şarj durumu (`notify_battery`) | evet |
 | `vehicle.body.chargingPort.status` | Fiş durumu (`notify_battery`) | evet |
-| `vehicle.cabin.infotainment.navigation.currentLocation.latitude` | Konum, enlem (`notify_drive_start`) | evet |
-| `vehicle.cabin.infotainment.navigation.currentLocation.longitude` | Konum, boylam (`notify_drive_start`) | evet |
+| `vehicle.cabin.infotainment.navigation.currentLocation.latitude` | Konum, enlem (`notify_drive_start`, `notify_location`) | evet |
+| `vehicle.cabin.infotainment.navigation.currentLocation.longitude` | Konum, boylam (`notify_drive_start`, `notify_location`) | evet |
 | `vehicle.cabin.sunroof.overallStatus` | Cam tavanın genel durumu. Program yalnızca kaydeder. | evet |
 | `vehicle.cabin.sunroof.relativePosition` | Cam tavan açıklığı (yüzde). Kullanılmıyor. | hayır |
 | `vehicle.drivetrain.engine.isIgnitionOn` | Kontak durumu. Araç yollarsa program kullanır. | hayır |

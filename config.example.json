@@ -12,6 +12,9 @@
   "notify_trip": false,
   "notify_battery": false,
   "notify_battery_below_pct": 100,
+  "notify_location": false,
+  "places": [],
+  "location_lookup": false,
   "remind_after_min": [30, 90],
   "park_after_idle_min": 30
 }

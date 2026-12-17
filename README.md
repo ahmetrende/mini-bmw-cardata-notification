@@ -62,6 +62,8 @@ The manual setup has all details: [the CarData portal](docs/en/02-cardata-portal
 
 One notification lists all open parts. Parts with the same time share it. You change the wait times in `config.json`.
 
+Optional (`notify_location`): the notifications show where the car is, for example "📍 Home · Everything is closed.", with a map link. The name comes from your own list of places, or from OpenStreetMap. See [Place in the notification](docs/en/01-how-it-works.md#place-in-the-notification).
+
 More than one phone can get the notifications. Each phone subscribes to the same topic. See [More than one phone](docs/en/03-ntfy.md#more-than-one-phone).
 
 Optional: the program can send the notifications through Pushover instead of ntfy, or through both services. One setting (`notify_service`) changes the service. ntfy stays the default. The author tested the steps on one iPhone. Android and a second phone are not tested. See [Pushover](docs/en/06-pushover.md).
@@ -82,8 +84,9 @@ Optional: the program can send the notifications through Pushover instead of ntf
 - `tokens.json` gives read access to your car account. Do not share it.
 - The ntfy topic name works like a password. Use a long random name.
 - With Pushover, the token and the user key in `config.json` are secrets too.
-- Notifications go through the ntfy.sh server, or through Pushover when you select it. The text has no location, plate number or VIN.
+- Notifications go through the ntfy.sh server, or through Pushover when you select it. The text has no plate number or VIN. It has no location, unless you turn on `notify_location`.
 - With the two location attributes in the portal selection, the program writes the positions of the car to `messages.jsonl` on your server. Do not select them if you do not want this.
+- With `notify_location`, the notification has the place name and a map link with the coordinates. With `location_lookup`, the program sends the position of a park that is not in your list of places to OpenStreetMap.
 - The server accepts no incoming connection. SSH works only through the Google IAP tunnel.
 - You can delete all access in the MINI portal. Press "Delete stream" and "Delete Client".
 

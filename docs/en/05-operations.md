@@ -52,6 +52,7 @@ gcloud compute ssh cardata-server --zone=us-central1-a --tunnel-through-iap --co
 | `The history file is full. ...` | `messages.jsonl` reached 100 MB and became `messages.jsonl.1`. This is normal. |
 | `A stream message was skipped: ...` | The message was too large (more than 64 KB). The program did not store it. |
 | `Unknown value "..." for ...` | The car sent a value that the program does not know. The part keeps its last state. Please open an issue and add this line. |
+| `Place lookup failed: ...` | Only with `location_lookup`. OpenStreetMap did not give a name in 5 seconds, or it answered with an error. The notification went without a place name, with the map link. The program does not try again. |
 | `Set "ntfy_topic" ...`, `Set "pushover_token" ...` or `"..." must be a number of minutes ...` | The program did not start. A value in `config.json` is wrong. Correct it and restart the service. |
 
 ## Change a setting
@@ -76,6 +77,9 @@ sudo systemctl restart mini-watch
 | `notify_battery_below_pct` | 100 | A number from 1 to 100. The battery level and the range show only when the level is below this percent. Example: `30` shows them only below 30%. 100 = always. Only with `notify_battery` on. The limit does not apply while the car charges. |
 | `lock_confirm` | `false` | `true` = a message "locked, everything is closed" when you lock the car and all parts are closed. It shows that the system works. |
 | `notify_drive_start` | `false` | `true` = a message "MINI started to move" with the start time, at the first odometer increase of a drive. The message comes about 3 minutes after the start. See [How it works](01-how-it-works.md). With the two location attributes in the portal selection, a move of 100 m from the position at `LOCKED`, in two location messages in a row, also starts a drive. The first rule sends the message. The program then writes positions to `messages.jsonl`. See [How it works](01-how-it-works.md). |
+| `notify_location` | `false` | `true` = the place of the car and a map link in the notifications "locked, everything is closed", "a part is open" and the reminders. Example: `📍 Home · Everything is closed.` The two location attributes must be in the portal selection. See [Place in the notification](01-how-it-works.md#place-in-the-notification). |
+| `places` | `[]` | Your own named places. Example: `[{"name": "Home", "lat": 41.0, "lon": 29.0, "radius_m": 250}]`. `radius_m` is optional (150 m). At most 50 places. Only with `notify_location` on. |
+| `location_lookup` | `false` | `true` = the program asks OpenStreetMap for the street and the district when no place of `places` holds the position. The position of that park goes to OpenStreetMap. The places of `places` never go there. Only with `notify_location` on. |
 | `silence_alert_hours` | 0 (off) | One notification when the car sends no data for this many hours. The car sends nothing while it sleeps, so a long parked time also gives this notification. |
 | `vehicle_names` | `{}` | Names for the cars of an account with more than one car. Example: `{"VIN-OF-CAR-1": "Countryman"}` |
 | `ntfy_server` | `https://ntfy.sh` | The address of your own ntfy server |
